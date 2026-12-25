@@ -1,0 +1,131 @@
+/**
+ * @file solver.hpp
+ * @brief First-order finite volume update for the 1D Euler equations on a uniform grid.
+ *
+ * Storage: a `std::vector<Cons> U` holds `n` interior cells at indices `1..n` and one ghost cell
+ * at each end, `U[0]` and `U[n + 1]`. Face `i` lies between cell `i` and cell `i + 1`, so `n`
+ * cells have `n + 1` faces, `i = 0..n`. Cell `i` is bounded by face `i - 1` on its left and face
+ * `i` on its right.
+ *
+ * Ghost cells exist because the first and last interior cell each need a flux through a face
+ * whose other side is outside the domain. The ghost state is the boundary condition written as a
+ * state: whatever sits in the ghost cell decides what flows through the boundary face.
+ */
+#pragma once
+
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+#include "euler1d/eos.hpp"
+#include "euler1d/flux.hpp"
+#include "euler1d/state.hpp"
+
+namespace euler1d {
+
+/// Signature shared by every numerical flux (see `rusanov_flux`).
+using NumericalFlux = Flux (*)(const Prim &, const Prim &, const IdealGas &);
+
+/// How a boundary fills its ghost cell.
+enum class Boundary : std::uint8_t {
+    Transmissive, ///< Ghost copies the neighbour: zero gradient, waves leave freely.
+    Reflective,   ///< Ghost mirrors the neighbour with reversed momentum: a solid wall.
+};
+
+/// Number of interior cells (the vector holds two more, the ghosts).
+[[nodiscard]] inline std::size_t interior_cells(const std::vector<Cons> &U) {
+    assert(U.size() >= 3);
+    return U.size() - 2;
+}
+
+/**
+ * @brief Ghost state for one boundary.
+ * @param inner The interior cell next to the boundary.
+ * @param bc    Boundary type.
+ */
+[[nodiscard]] inline Cons ghost_state(const Cons &inner, Boundary bc) {
+    switch (bc) {
+    case Boundary::Transmissive:
+        return inner;
+    case Boundary::Reflective:
+        return {.rho = inner.rho, .mom = -inner.mom, .E = inner.E};
+    }
+    return inner; // unreachable; keeps the compiler quiet
+}
+
+/// Fill `U[0]` and `U[n + 1]`. Call this before `face_fluxes`, `compute_dt` or a step.
+inline void fill_ghosts(std::vector<Cons> &U, Boundary left, Boundary right) {
+    const std::size_t n = interior_cells(U);
+    U[0] = ghost_state(U[1], left);
+    U[n + 1] = ghost_state(U[n], right);
+}
+
+/**
+ * @brief Numerical flux at every face, `n + 1` values. Needs valid ghost cells.
+ * @param U    Cells with ghosts.
+ * @param eos  Equation of state.
+ * @param flux Numerical flux function.
+ */
+[[nodiscard]] inline std::vector<Flux> face_fluxes(const std::vector<Cons> &U, const IdealGas &eos,
+                                                   NumericalFlux flux) {
+    const std::size_t n = interior_cells(U);
+    std::vector<Flux> F(n + 1);
+    for (std::size_t i = 0; i <= n; ++i) {
+        F[i] = flux(to_prim(U[i], eos), to_prim(U[i + 1], eos), eos);
+    }
+    return F;
+}
+
+/**
+ * @brief Time step from the CFL condition, \f$\Delta t = \mathrm{CFL}\,\Delta x / s_{\max}\f$,
+ * with \f$s_{\max} = \max_i (|u_i| + a_i)\f$ over the interior cells. Ghost cells are ignored.
+ * @param U   Cells with ghosts.
+ * @param dx  Cell width.
+ * @param cfl CFL number. Forward Euler with a first-order flux needs \f$\mathrm{CFL} \le 1\f$.
+ * @param eos Equation of state.
+ */
+[[nodiscard]] inline double compute_dt(const std::vector<Cons> &U, double dx, double cfl,
+                                       const IdealGas &eos) {
+    const std::size_t n = interior_cells(U);
+    double s_max = 0.0;
+    for (std::size_t i = 1; i <= n; ++i) {
+        const Prim w = to_prim(U[i], eos);
+        s_max = std::max(s_max, std::abs(w.u) + eos.sound_speed(w.rho, w.p));
+    }
+    return cfl * dx / s_max;
+}
+
+/**
+ * @brief One forward Euler step of the finite volume update.
+ *
+ * \f[
+ *   \mathbf{U}_i^{n+1} = \mathbf{U}_i^n
+ *     - \frac{\Delta t}{\Delta x}\big(\mathbf{F}_{i+1/2} - \mathbf{F}_{i-1/2}\big)
+ * \f]
+ *
+ * Only interior cells change. The flux leaving one cell enters its neighbour, so the sum over the
+ * domain changes only through the two boundary faces.
+ *
+ * @pre Ghost cells are filled (`fill_ghosts`).
+ * @param U    Cells with ghosts, updated in place.
+ * @param dx   Cell width.
+ * @param dt   Time step.
+ * @param eos  Equation of state.
+ * @param flux Numerical flux function.
+ */
+inline void step_forward_euler(std::vector<Cons> &U, double dx, double dt, const IdealGas &eos,
+                               NumericalFlux flux) {
+    const std::size_t n = interior_cells(U);
+    const std::vector<Flux> F = face_fluxes(U, eos, flux);
+    const double dt_dx = dt / dx;
+    for (std::size_t i = 1; i <= n; ++i) {
+        U[i].rho -= dt_dx * (F[i].mass - F[i - 1].mass);
+        U[i].mom -= dt_dx * (F[i].mom - F[i - 1].mom);
+        U[i].E -= dt_dx * (F[i].energy - F[i - 1].energy);
+    }
+}
+
+} // namespace euler1d

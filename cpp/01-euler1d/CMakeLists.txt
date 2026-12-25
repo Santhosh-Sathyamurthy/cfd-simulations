@@ -34,3 +34,8 @@ add_test(NAME flux COMMAND check_flux)
 add_executable(check_rusanov checks/check_rusanov.cpp)
 target_link_libraries(check_rusanov PRIVATE euler1d)
 add_test(NAME rusanov COMMAND check_rusanov)
+
+# Header addition for a 1D Euler Solver, with checks
+add_executable(check_solver checks/check_solver.cpp)
+target_link_libraries(check_solver PRIVATE euler1d)
+add_test(NAME solver COMMAND check_solver)
