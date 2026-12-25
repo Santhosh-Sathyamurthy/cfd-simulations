@@ -29,3 +29,8 @@ add_test(NAME eos COMMAND check_eos)
 add_executable(check_flux checks/check_flux.cpp)
 target_link_libraries(check_flux PRIVATE euler1d)
 add_test(NAME flux COMMAND check_flux)
+
+# Header addition for Rusanov Flux, with checks
+add_executable(check_rusanov checks/check_rusanov.cpp)
+target_link_libraries(check_rusanov PRIVATE euler1d)
+add_test(NAME rusanov COMMAND check_rusanov)

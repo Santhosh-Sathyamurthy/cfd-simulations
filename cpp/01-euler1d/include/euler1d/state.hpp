@@ -22,8 +22,7 @@ namespace euler1d {
 struct Prim {
     double rho; ///< Density, \f$\rho\f$.
     double u;   ///< 1D velocity component, \f$u\f$.
-    double p;   ///< Static pressure, \f$\displaystyle p = (\gamma - 1)\left(E - \frac{1}{2}\rho
-                ///< u^2\right)\f$.
+    double p;   ///< Static pressure, \f$p = (\gamma - 1)\left(E - \frac{1}{2}\rho u^2\right)\f$.
 };
 
 /**
@@ -34,8 +33,7 @@ struct Prim {
 struct Cons {
     double rho; ///< Mass density, \f$\rho\f$.
     double mom; ///< Momentum density, \f$\mathrm{mom} = \rho u\f$.
-    double E; ///< Total energy density, \f$E = \displaystyle\frac{p}{\gamma - 1} + \frac{1}{2}\rho
-              ///< u^2\f$ (ideal gas).
+    double E;   ///< Total energy density, \f$E = \frac{p}{\gamma - 1} + \frac{1}{2}\rho u^2\f$.
 };
 
 /**

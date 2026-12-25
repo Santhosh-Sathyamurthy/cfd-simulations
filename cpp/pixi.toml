@@ -41,3 +41,14 @@ cmd = "cmake -S {{ project }} -B build/{{ project }} -G Ninja {{ flags }} && cma
 [tasks.check]
 args = ["project"]
 cmd = "ctest --test-dir build/{{ project }} --output-on-failure"
+
+# Ussage: pixi run verify 01-euler1d
+[tasks.verify]
+args = ["project"]
+depends-on = [
+  "fmt-py", "lint-py", "fmt-cpp", "check-fmt-cpp",
+  { task = "build", args = ["{{ project }}"] },
+  { task = "lint-cpp", args = ["{{ project }}"] },
+  { task = "check", args = ["{{ project }}"] },
+  "docs",
+]
