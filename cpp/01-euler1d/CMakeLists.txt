@@ -16,12 +16,16 @@ add_library(euler1d INTERFACE)
 target_include_directories(euler1d INTERFACE include)
 target_link_libraries(euler1d INTERFACE cfd_options)
 
-# checks for fluid state header file
 add_executable(check_state checks/check_state.cpp)
 target_link_libraries(check_state PRIVATE euler1d)
 add_test(NAME state COMMAND check_state)
 
-# Equation of State, Ideal Gas Law with checks 
+# Header addtion of Equation of State, Ideal Gas Law with checks 
 add_executable(check_eos checks/check_eos.cpp)
 target_link_libraries(check_eos PRIVATE euler1d)
 add_test(NAME eos COMMAND check_eos)
+
+# Header addition of Physical Fluxes, with checks
+add_executable(check_flux checks/check_flux.cpp)
+target_link_libraries(check_flux PRIVATE euler1d)
+add_test(NAME flux COMMAND check_flux)
