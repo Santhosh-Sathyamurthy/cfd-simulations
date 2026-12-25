@@ -1,0 +1,36 @@
+\section{Non-dimensional form}
+
+\subsection{Scales}
+Use $\rho_\infty$, $U_\infty$ and the diameter $D$.
+Scale the pressure with $\rho_\infty U_\infty^2$ and the temperature with $T_\infty$.
+Then $p_\infty=1/(\gamma\Mach^2)$ and
+\begin{equation}
+\rho\Dt{u_i}=-\partial_ip+\frac1{\Rey}\partial_j\tau_{ij}.
+\end{equation}
+The heat conduction coefficient in the energy equation is $1/\big((\gamma-1)\Mach^2\,\Pran\,\Rey\big)$.
+
+\subsection{Numbers}
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Number & Definition & Meaning \\
+\midrule
+$\Rey$ & $\rho_\infty U_\infty D/\mu_\infty$ & Inertia over viscous diffusion. Sets the wake type. \\
+$\Mach$ & $U_\infty/a_\infty$ & Flow speed over signal speed. \\
+$\Pran$ & $\mu c_p/k$ & Momentum diffusion over heat diffusion. \\
+$\Stro$ & $fD/U_\infty$ & Non-dimensional shedding frequency. \\
+$C_d,\,C_l$ & $F/(\tfrac12\rho_\infty U_\infty^2D)$ & Drag and lift coefficients. \\
+$C_p$ & $(p-p_\infty)/(\tfrac12\rho_\infty U_\infty^2)$ & Pressure coefficient. \\
+$Fr$ & $U/\sqrt{gD}$ & Gravity effect. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Effect of the Mach number}
+\begin{itemize}[nosep]
+\item Density changes scale as $\delta\rho/\rho\sim\Mach^2$.
+\item At low Mach number, $\theta=O(\Mach^2)$. The flow tends to the incompressible limit.
+\item An explicit scheme must follow the fastest wave: $\Delta t\sim\Delta x/(|u|+a)$.
+\item The flow changes on the time scale $D/U$. The number of time steps for one flow time then scales as $1/\Mach$.
+\item At $\Mach=0.1$ the code is expensive. The flux must also not add too much numerical dissipation to the pressure. This is the reason to use SLAU2.
+\end{itemize}

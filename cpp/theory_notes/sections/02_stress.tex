@@ -1,0 +1,54 @@
+\section{Stress tensor}\label{sec:stress}
+
+\subsection{Split of the velocity gradient}
+Split $\partial_ju_i$ into a symmetric part and an antisymmetric part:
+\begin{equation}
+\partial_ju_i=S_{ij}+\Omega_{ij},\quad
+S_{ij}=\tfrac12(\partial_ju_i+\partial_iu_j),\quad
+\Omega_{ij}=\tfrac12(\partial_ju_i-\partial_iu_j).
+\end{equation}
+\begin{itemize}[nosep]
+\item $S_{ij}$ is the strain rate. It changes the volume and the shape of the blob.
+\item $\Omega_{ij}$ is rigid rotation. The vorticity is $\omega_i=\epsilon_{ijk}\partial_ju_k$. Rotation does no work and causes no stress.
+\end{itemize}
+Split $S_{ij}$ again into a trace part and a traceless part:
+\begin{equation}
+S_{ij}=S^d_{ij}+\tfrac13\theta\,\delta_{ij},\qquad S^d_{ij}=S_{ij}-\tfrac13\theta\,\delta_{ij}.
+\end{equation}
+$S^d_{ij}$ is the shape change at constant volume. $\tfrac13\theta\delta_{ij}$ is the volume change at constant shape.
+
+\subsection{Newtonian viscous stress}
+\begin{equation}
+\tau_{ij}=2\mu\,S^d_{ij}+\zeta\,\theta\,\delta_{ij}.
+\end{equation}
+\begin{itemize}[nosep]
+\item $\mu$ is the shear viscosity. It acts on the traceless part.
+\item $\zeta$ is the bulk viscosity. It acts on the trace part.
+\item The Stokes hypothesis sets $\zeta=0$. Then $\tau_{ij}$ is traceless.
+\item In general, $\tau_{kk}=3\zeta\theta$.
+\end{itemize}
+The stress $\tau_{ij}$ must be symmetric. A non-symmetric stress would violate the balance of angular momentum.
+
+\subsection{Dissipation}
+\begin{equation}
+\Phi=\tau_{ij}\partial_ju_i=2\mu\,S^d_{ij}S^d_{ij}+\zeta\theta^2\ \ge 0 \quad\text{if}\ \mu\ge0,\ \zeta\ge0 .
+\end{equation}
+Only $S_{ij}$ enters $\Phi$. The rotation $\Omega_{ij}$ does not.
+
+\subsection{Checks for the code}
+\begin{itemize}[nosep]
+\item Solid-body rotation must give $S_{ij}=0$ and $\tau_{ij}=0$ to round-off.
+\item Uniform dilation must give $S^d_{ij}=0$.
+\item Couette and Poiseuille flow must match the exact profiles.
+\end{itemize}
+
+\subsection{Sweep of the stress model}
+Increase the difficulty in this order.
+\begin{enumerate}[nosep]
+\item Newtonian, Stokes, constant $\mu$ (baseline).
+\item $\mu(T)$ from the Sutherland law or a power law. The energy equation now affects the momentum equation.
+\item Bulk viscosity: $\zeta/\mu=0,1$ and larger. Expect a small effect at $\Rey=100$ and low Mach number. Expect an effect on shock thickness and sound damping.
+\item Non-Newtonian: $\mu(\dot\gamma)$.
+\item Viscoelastic (Maxwell, Oldroyd-B). This adds a transport equation for the stress. It is a different class of solver. Do this last.
+\item Sub-grid stress for LES: $\tau^{sgs}_{ij}=-2\mu_tS^d_{ij}$ with the WALE model.
+\end{enumerate}

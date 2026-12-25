@@ -1,0 +1,43 @@
+\section{One-dimensional Euler equations}
+
+\subsection{System}
+\begin{equation}
+\partial_t\mathbf U+\partial_x\mathbf F(\mathbf U)=0,\quad
+\mathbf U=\begin{pmatrix}\rho\\\rho u\\E\end{pmatrix},\quad
+\mathbf F=\begin{pmatrix}\rho u\\\rho u^2+p\\u(E+p)\end{pmatrix}.
+\end{equation}
+The quasi-linear form is $\partial_t\mathbf U+A\,\partial_x\mathbf U=0$ with $A=\partial\mathbf F/\partial\mathbf U$.
+The eigenvalues of $A$ are $\lambda_1=u-a$, $\lambda_2=u$ and $\lambda_3=u+a$.
+
+\subsection{Waves}
+\begin{itemize}[nosep]
+\item Fields 1 and 3 (acoustic) are genuinely nonlinear. Compression waves steepen into shocks. Expansion waves spread into rarefaction fans.
+\item Field 2 (contact) is linearly degenerate. It moves with the fluid. $p$ and $u$ are continuous across it. $\rho$ jumps. In the Lagrangian view it is the material interface between two gases.
+\item A shock obeys the Rankine-Hugoniot condition $s[\mathbf U]=[\mathbf F]$ and the entropy condition.
+\end{itemize}
+Diffusive schemes smear the contact most.
+
+\subsection{Riemann problem}
+The data are two constant states. The solution depends only on $x/t$.
+It has three waves and two star regions. In the star regions $p_*$ and $u_*$ are the same on both sides of the contact.
+Find $p_*$ from
+\begin{equation}
+f_L(p)+f_R(p)+(u_R-u_L)=0 ,
+\end{equation}
+with the Newton method. Each $f_K$ has a shock branch ($p>p_K$) and a rarefaction branch ($p\le p_K$).
+Reference: Toro, \emph{Riemann Solvers and Numerical Methods for Fluid Dynamics}, Chapter 4.
+
+\subsection{Sod shock tube}
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & $\rho$ & $u$ & $p$ \\
+\midrule
+Left ($x<0.5$) & 1 & 0 & 1 \\
+Right ($x>0.5$) & 0.125 & 0 & 0.1 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Use $\gamma=1.4$, $x\in[0,1]$ and $t=0.2$.
+The solution has a left rarefaction, a contact and a right shock.
+The star-region values are $p_*=0.30313$ and $u_*=0.92745$. An exact Riemann solver gave these values.

@@ -1,0 +1,12 @@
+.pixi/
+build/
+build-docs/
+*.csv
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+__pycache__/

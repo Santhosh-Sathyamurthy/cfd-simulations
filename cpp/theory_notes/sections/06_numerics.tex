@@ -1,0 +1,57 @@
+\section{Numerical method}
+
+\subsection{Finite volume}
+For cell $i$ with width $\Delta x$:
+\begin{equation}
+\frac{\mathrm d\bar{\mathbf U}_i}{\mathrm dt}=-\frac{\mathbf F_{i+1/2}-\mathbf F_{i-1/2}}{\Delta x}.
+\end{equation}
+The flux of one face is used in two cells with opposite signs. The sum over the domain telescopes. The scheme conserves exactly.
+The Lax-Wendroff theorem states: a consistent conservative scheme that converges gives the correct shock speed.
+
+\subsection{Interface flux}
+The Godunov method uses the exact Riemann solution at each face. This is expensive.
+Approximate fluxes are the alternative: Rusanov, HLL, HLLC (Toro, Chapter 10), Roe and the AUSM family (including SLAU2).
+\begin{itemize}[nosep]
+\item Rusanov: simplest. One wave speed. Very diffusive. Use it first.
+\item SLAU2: see below.
+\end{itemize}
+
+\subsection{SLAU2 flux \textbf{[VERIFY]}}
+Source: Kitamura and Shima, J.\ Comput.\ Phys.\ 245 (2013). The form below comes from memory.
+The flux splits into a mass flux and a pressure term:
+\begin{equation}
+\mathbf F=\tfrac12\big[(\dot m+|\dot m|)\Phi_L+(\dot m-|\dot m|)\Phi_R\big]+\tilde p\,\mathbf N,\qquad \Phi=(1,\,u,\,H).
+\end{equation}
+\begin{itemize}[nosep]
+\item $\dot m$ is a mass flux. It includes a pressure-difference dissipation term scaled by $\chi=(1-\hat M)^2$.
+\item $\hat M=\min\!\big(1,\sqrt{(u_L^2+u_R^2)/2}/\bar a\big)$.
+\item At low Mach number $\hat M\to0$. The scheme then keeps the dissipation of the pressure bounded.
+\item $\tilde p$ is a blend of the left and right pressures with Mach-number polynomials.
+\end{itemize}
+Known weakness: AUSM-type fluxes can give a carbuncle on a strong shock aligned with the grid. Watch the stagnation line of the $\Mach=2$ bow shock.
+
+\subsection{MUSCL reconstruction}
+Piecewise-linear states in each cell give second order in smooth flow.
+\begin{itemize}[nosep]
+\item Reconstruct the \emph{primitive} variables $(\rho,u,p)$, not the conservative ones. This gives fewer oscillations at a contact. It also keeps $\rho$ and $p$ positive more easily.
+\item A limiter enforces the TVD condition (Harten): no new extrema. This prevents Gibbs oscillations at shocks.
+\item The limiter reduces the scheme to first order at smooth extrema. This clips the top of the rarefaction corner.
+\item Limiters to compare: minmod, van Leer.
+\end{itemize}
+
+\subsection{SSP-RK3 (Shu-Osher)}
+\begin{align}
+\mathbf U^{(1)} &= \mathbf U^n+\Delta t\,L(\mathbf U^n),\\
+\mathbf U^{(2)} &= \tfrac34\mathbf U^n+\tfrac14\big(\mathbf U^{(1)}+\Delta t\,L(\mathbf U^{(1)})\big),\\
+\mathbf U^{n+1} &= \tfrac13\mathbf U^n+\tfrac23\big(\mathbf U^{(2)}+\Delta t\,L(\mathbf U^{(2)})\big).
+\end{align}
+Each stage is a convex combination of forward-Euler steps. The TVD property of forward Euler then holds for the whole step.
+Time step: $\Delta t=\mathrm{CFL}\,\Delta x/\max(|u|+a)$ with CFL between 0.5 and 0.8.
+
+\subsection{Verification order for the 1D code}
+\begin{enumerate}[nosep]
+\item Sod against the exact solution.
+\item Convergence order on a smooth density wave. Expect about second order.
+\item Entropy and positivity checks.
+\item Lax and Shu-Osher tests (Toro) to stress the limiter.
+\end{enumerate}

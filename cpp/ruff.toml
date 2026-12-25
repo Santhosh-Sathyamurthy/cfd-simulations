@@ -1,0 +1,5 @@
+line-length = 100
+
+[lint]
+# E,F pyflakes/pycodestyle; I import order; UP modern syntax; B bugbear; NPY numpy; SIM simplify
+select = ["E", "F", "I", "UP", "B", "NPY", "SIM"]

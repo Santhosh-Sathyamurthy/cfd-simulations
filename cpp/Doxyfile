@@ -1,0 +1,12 @@
+# Only keys that differ from the Doxygen defaults.
+PROJECT_NAME           = "CFD C++ projects"
+OUTPUT_DIRECTORY       = build-docs
+INPUT                  = README.md .
+RECURSIVE              = YES
+FILE_PATTERNS          = *.hpp *.cpp *.md
+EXCLUDE_PATTERNS       = */build/* */build-docs/* */.pixi/* */theory_notes/*
+USE_MDFILE_AS_MAINPAGE = README.md
+EXTRACT_ALL            = YES
+GENERATE_LATEX         = NO
+USE_MATHJAX            = YES
+QUIET                  = YES

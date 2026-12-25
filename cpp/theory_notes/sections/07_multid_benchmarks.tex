@@ -1,0 +1,37 @@
+\section{Two dimensions and benchmarks}
+
+\subsection{Curvilinear grid and the GCL}
+A map $(\xi,\eta)\to(x,y)$ has the Jacobian $J$. The strong conservation form is
+\begin{equation}
+\partial_t(\mathbf U/J)+\partial_\xi\hat{\mathbf F}+\partial_\eta\hat{\mathbf G}=0,\qquad \hat{\mathbf F}=(\xi_x\mathbf F+\xi_y\mathbf G)/J .
+\end{equation}
+The geometric conservation law (GCL) is
+\begin{equation}
+\partial_\xi(\xi_x/J)+\partial_\eta(\eta_x/J)=0\quad(\text{same for }y).
+\end{equation}
+Physical meaning: the face vectors of a closed cell sum to zero. Then a uniform flow has zero net flux.
+A discrete scheme that breaks the GCL makes false sources in a uniform stream. It then makes false wakes.
+
+Plan: use a cell-based finite volume method with face vectors $\mathbf S_f$ and cell area $\Omega$.
+Then $\sum_f\mathbf S_f=0$ holds by construction for a closed polygon.
+The GCL becomes a unit test: a uniform state must stay uniform to about $10^{-14}$.
+
+\subsection{Cylinder checks}
+\begin{itemize}[nosep]
+\item \textbf{Inviscid, $\Mach=0.2$:} the d'Alembert paradox gives $C_d=0$. A nonzero $C_d$ measures numerical dissipation.
+\item $C_p$ must approach the potential flow result $1-4\sin^2\theta$. The Prandtl-Glauert factor $1/\sqrt{1-\Mach^2}$ gives the compressibility correction.
+\item \textbf{Inviscid, $\Mach=2$:} a detached bow shock. On the stagnation line a normal shock for $\gamma=1.4$ gives $p_2/p_1=4.5$, $\rho_2/\rho_1=2.667$ and $\Mach_2=0.577$. The Rayleigh pitot ratio is $p_{02}/p_\infty\approx5.64$.
+\end{itemize}
+
+\subsection{Viscous flow}
+Compute the viscous fluxes with Green-Gauss gradients on the faces and central differences.
+The explicit viscous limit is $\Delta t\lesssim\rho\,\Delta x^2/\mu$ (up to a constant). Near-wall grid clustering makes it severe. Check both limits.
+
+\subsection{Reference values \textbf{[VERIFY]}}
+Check each value against the literature. The values depend on blockage and domain size.
+\begin{itemize}[nosep]
+\item $\Rey<47$ (about): steady wake with a recirculation bubble. At $\Rey=40$: $L/D\approx2.2$ and $C_d\approx1.5$ to $1.6$.
+\item $\Rey\approx47$: Hopf bifurcation. Karman shedding starts.
+\item $\Rey=100$: $\Stro\approx0.165$ and $C_d\approx1.3$ to $1.4$. $C_l$ oscillates at the shedding frequency. $C_d$ oscillates at twice that frequency (symmetry).
+\item The flow becomes three-dimensional at about $\Rey\approx190$. A 2D simulation is physical only below that.
+\end{itemize}

@@ -1,0 +1,32 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,array,enumitem}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[colorlinks=true,linkcolor=NavyBlue]{hyperref}
+\input{macros}
+
+\title{Compressible Flow Theory for the C++ CFD Project}
+\author{Santhosh}
+\date{\today}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+\section*{About these notes}
+These notes follow the build order of the project.
+Each section gives the theory that one stage needs.
+
+Items marked \textbf{[VERIFY]} come from memory.
+Check them against the cited source before you use them in code.
+
+\input{sections/01_governing}
+\input{sections/02_stress}
+\input{sections/03_energy_entropy}
+\input{sections/04_nondimensional}
+\input{sections/05_hyperbolic}
+\input{sections/06_numerics}
+\input{sections/07_multid_benchmarks}
+\input{sections/08_sweeps}
+
+\end{document}
