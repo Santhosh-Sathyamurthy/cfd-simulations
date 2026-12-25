@@ -42,13 +42,19 @@ cmd = "cmake -S {{ project }} -B build/{{ project }} -G Ninja {{ flags }} && cma
 args = ["project"]
 cmd = "ctest --test-dir build/{{ project }} --output-on-failure"
 
-# Ussage: pixi run verify 01-euler1d
+[tasks.check-san]
+args = ["project"]
+cmd = "cmake -S {{ project }} -B build/{{ project }}-san -G Ninja -DCFD_SANITIZE=ON && cmake --build build/{{ project }}-san && ctest --test-dir build/{{ project }}-san --output-on-failure"
+
+# Usage: pixi run verify 01-euler1d
 [tasks.verify]
 args = ["project"]
 depends-on = [
   "fmt-py", "lint-py", "fmt-cpp", "check-fmt-cpp",
   { task = "build", args = ["{{ project }}"] },
   { task = "lint-cpp", args = ["{{ project }}"] },
+  { task = "check-san",  args = ["{{ project }}"] },
   { task = "check", args = ["{{ project }}"] },
   "docs",
 ]
+

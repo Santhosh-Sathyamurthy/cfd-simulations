@@ -20,6 +20,7 @@ target_compile_options(cfd_options INTERFACE -Wall -Wextra -Wpedantic -Wconversi
 if(CFD_SANITIZE)
   target_compile_options(cfd_options INTERFACE -fsanitize=address,undefined -fno-omit-frame-pointer)
   target_link_options(cfd_options INTERFACE -fsanitize=address,undefined)
+  target_compile_definitions(cfd_options INTERFACE _GLIBCXX_ASSERTIONS)
 endif()
 
 if(CFD_OPENMP)
