@@ -7,6 +7,8 @@
  */
 #pragma once
 
+#include "euler1d/eos.hpp"
+
 namespace euler1d {
 
 /**
@@ -49,16 +51,14 @@ struct Cons {
  * \f]
  *
  * @param w     Primitive state \f$\mathbf{w} = (\rho, u, p)\f$.
- * @param gamma Ratio of specific heats, \f$\gamma = \displaystyle\frac{c_p}{c_v}\f$ (rung 2
- * replaces this with an EOS object).
+ * @param eos   Equation of state, supplies \f$\rho e\f$ from \f$p\f$.
  * @return Corresponding conservative state \f$\mathbf{U}\f$.
- * @pre \f$\gamma > 1\f$.
  */
-[[nodiscard]] inline Cons to_cons(const Prim &w, double gamma) {
+[[nodiscard]] inline Cons to_cons(const Prim &w, const IdealGas &eos) {
     return {
         .rho = w.rho,
         .mom = w.rho * w.u,
-        .E = (w.p / (gamma - 1.0)) + (0.5 * w.rho * w.u * w.u),
+        .E = eos.internal_energy(w.rho, w.p) + (0.5 * w.rho * w.u * w.u),
     };
 }
 
@@ -71,17 +71,16 @@ struct Cons {
  * \f]
  *
  * @param U     Conservative state \f$\mathbf{U} = (\rho, \mathrm{mom}, E)\f$.
- * @param gamma Ratio of specific heats, \f$\gamma = \displaystyle\frac{c_p}{c_v}\f$ (rung 2
- * replaces this with an EOS object).
+ * @param eos   Equation of state, supplies \f$p\f$ from \f$\rho e\f$.
  * @return Corresponding primitive state \f$\mathbf{w}\f$.
- * @pre \f$\rho \neq 0\f$ (divides by \f$\rho\f$) and \f$\gamma > 1\f$.
+ * @pre \f$\rho \neq 0\f$ (divides by \f$\rho\f$).
  */
-[[nodiscard]] inline Prim to_prim(const Cons &U, double gamma) {
+[[nodiscard]] inline Prim to_prim(const Cons &U, const IdealGas &eos) {
     const double u = U.mom / U.rho;
     return {
         .rho = U.rho,
         .u = u,
-        .p = (gamma - 1.0) * (U.E - (0.5 * U.mom * u)),
+        .p = eos.pressure(U.rho, U.E - (0.5 * U.mom * u)),
     };
 }
 

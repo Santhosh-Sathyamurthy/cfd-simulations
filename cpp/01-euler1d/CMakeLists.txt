@@ -9,14 +9,19 @@ add_executable(check_hello checks/check_hello.cpp)
 target_link_libraries(check_hello PRIVATE cfd_options)
 add_test(NAME hello COMMAND check_hello)
 
-# Header addition for state, rung by rung with checks
+# Header addition for fluid state, with checks
 
 # addition of library for state (conservative, primitive)
 add_library(euler1d INTERFACE)
 target_include_directories(euler1d INTERFACE include)
 target_link_libraries(euler1d INTERFACE cfd_options)
 
-# checks for state header file
+# checks for fluid state header file
 add_executable(check_state checks/check_state.cpp)
 target_link_libraries(check_state PRIVATE euler1d)
 add_test(NAME state COMMAND check_state)
+
+# Equation of State, Ideal Gas Law with checks 
+add_executable(check_eos checks/check_eos.cpp)
+target_link_libraries(check_eos PRIVATE euler1d)
+add_test(NAME eos COMMAND check_eos)
