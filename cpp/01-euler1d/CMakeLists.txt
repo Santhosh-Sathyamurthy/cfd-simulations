@@ -1,0 +1,22 @@
+# Project Metadata with testing
+cmake_minimum_required(VERSION 3.20)
+project(euler1d LANGUAGES CXX)
+include(${CMAKE_CURRENT_LIST_DIR}/../cmake/cfd_options.cmake)
+enable_testing()  # each checkpoint is one executable registered with add_test
+
+# First time check, a beginning
+add_executable(check_hello checks/check_hello.cpp)
+target_link_libraries(check_hello PRIVATE cfd_options)
+add_test(NAME hello COMMAND check_hello)
+
+# Header addition for state, rung by rung with checks
+
+# addition of library for state (conservative, primitive)
+add_library(euler1d INTERFACE)
+target_include_directories(euler1d INTERFACE include)
+target_link_libraries(euler1d INTERFACE cfd_options)
+
+# checks for state header file
+add_executable(check_state checks/check_state.cpp)
+target_link_libraries(check_state PRIVATE euler1d)
+add_test(NAME state COMMAND check_state)

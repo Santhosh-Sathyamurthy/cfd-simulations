@@ -1,0 +1,67 @@
+\section{Sweeps and build order}
+
+Change one thing at a time. Keep a regression test from the last stage.
+
+\subsection{What to observe in each sweep}
+\begin{itemize}[nosep]
+\item \textbf{Mach sweep ($\Rey=100$, $\Mach=0.1$ to $2$):} $\Stro$, mean $C_d$, fluctuating $C_l$, base pressure, bubble length, wake form.
+  The inviscid critical Mach number of a cylinder is about 0.4, because the peak surface speed is about $2U_\infty$.
+  Above it, shocks form on the shoulders and interact with the shear layers.
+  Whether shedding stops near $\Mach=1$ is \textbf{[VERIFY]}. Test it. Do not assume it.
+  A fluctuating lift is an acoustic dipole (Curle analogy). Its far-field level scales as $U^6$. Look at $p'$ at $\Mach=0.3$ to 0.5. This also shows if the far-field boundary reflects.
+\item \textbf{Reynolds sweep:} onset near $\Rey=47$ (fit the growth rate of $C_l$ and find where it crosses zero), $\Stro(\Rey)$, bubble length (about linear in $\Rey$ below onset).
+\item \textbf{Geometry sweep:} blockage and domain radius ($R/D=20,40,80$), then ellipse aspect ratio, square, diamond. Sharp corners fix the separation point. Smooth bodies let it move.
+\item \textbf{Grid sweep:} show that $C_d$ and $\Stro$ converge before any comparison.
+\end{itemize}
+
+\subsection{Other sweeps}
+\begin{center}
+\small
+\begin{tabular}{@{}p{2.4cm}p{4.5cm}p{6cm}@{}}
+\toprule
+Sweep & Variants & What to observe \\
+\midrule
+Flux & Rusanov, HLL, HLLC, Roe, SLAU2 & Carbuncle on the bow shock. Contact smearing. Low-Mach accuracy. \\
+Reconstruction & first order, MUSCL, WENO & Clipping at extrema. Near-wall accuracy. Cost. \\
+Time integration & SSP-RK3, RK4, implicit & Acoustic limit at low Mach. Viscous limit near the wall. \\
+Variables & primitive, conservative & Positivity. Oscillations at a contact. \\
+EOS & ideal, stiffened, van der Waals & The sound speed from $a^2=(\partial p/\partial\rho)_s$. Keep the EOS behind one interface. \\
+Body force & gravity, frame acceleration & Hydrostatic balance at rest. Spurious flow shows a poor scheme. \\
+Boundary & no-slip adiabatic or isothermal, slip, characteristic far field, sponge & $\Stro$, $C_d$, reflected waves. \\
+\bottomrule
+\end{tabular}
+\end{center}
+For a body that moves in a cross-flow, solve in the frame of the body and add the body force $f_i=-a^{frame}_i$.
+Real moving meshes need the space conservation law with the grid velocity $w_j$.
+
+\subsection{Fixed and free cylinder}
+\begin{equation}
+m\ddot y+c\dot y+ky=\tfrac12\rho_\infty U_\infty^2D\,C_l(t).
+\end{equation}
+Parameters: mass ratio $m^*=m/(\rho D^2)$, reduced velocity $U^*=U/(f_nD)$, damping ratio.
+Order: fixed, then forced oscillation, then one degree of freedom, then two.
+Observe the lock-in range, where the shedding frequency follows the natural frequency.
+
+\subsection{Several bodies}
+Parameters: spacing $L/D$ and arrangement (tandem, side by side, staggered, 2x2).
+Observe the gap flow, the shielding and the synchronised wakes.
+Look up the Zdravkovich flow regimes. Do not rely on memory.
+Several bodies need a multi-block or overset grid. Keep the grid code separate from the solver code.
+
+\subsection{MHD (later track)}
+Ideal MHD adds the induction equation $\partial_tB_i+\partial_j(u_jB_i-u_iB_j)=0$ and the constraint $\partial_iB_i=0$.
+There are seven waves. The numerical flux needs a new design (for example HLLD).
+The constraint needs control (constrained transport, Powell source terms or GLM cleaning).
+New numbers: plasma $\beta=2p/B^2$, Alfven Mach number, magnetic Reynolds number.
+
+\subsection{Build order}
+\begin{enumerate}[nosep]
+\item 1D Euler: Sod, convergence on a smooth wave, Lax and Shu-Osher.
+\item 2D Cartesian Euler: 2D Sod along $x$ and along the diagonal, vortex advection.
+\item O-grid: freestream test.
+\item Inviscid cylinder: $C_d\approx0$, $C_p$, normal-shock values.
+\item Viscous operator: Couette, Poiseuille, Taylor-Green. Then $\Rey=40$.
+\item $\Rey=100$ shedding against the incompressible code.
+\item Sweeps in this order: Re, M, far-field boundary, thermal boundary, $\zeta$ and $\mu(T)$, solver choice, shape, body force, forced and free oscillation, several bodies.
+\item Separate tracks: MHD, then 3D with WALE LES at $\Rey=3900$.
+\end{enumerate}

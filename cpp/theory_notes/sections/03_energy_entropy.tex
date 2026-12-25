@@ -1,0 +1,41 @@
+\section{Energy and entropy}
+
+\subsection{Split of the energy}
+Multiply the momentum equation by $u_i$. This gives the kinetic energy:
+\begin{equation}
+\partial_t(\tfrac12\rho u^2)+\partial_j(\tfrac12\rho u^2u_j)=-u_i\partial_ip+u_i\partial_j\tau_{ij}+\rho f_iu_i .
+\end{equation}
+The internal energy follows:
+\begin{equation}
+\partial_t(\rho e)+\partial_j(\rho eu_j)=-p\theta+\Phi-\partial_jq_j+\dot Q .
+\end{equation}
+The sum of the two equations is the total energy equation.
+
+Kinetic energy alone is \emph{not} conserved.
+\begin{itemize}[nosep]
+\item $p\theta$ moves energy between kinetic and internal energy. This is reversible.
+\item $\Phi$ moves energy from kinetic to internal energy. This is irreversible.
+\end{itemize}
+
+\subsection{Entropy}
+The Gibbs relation is $T\,\mathrm ds=\mathrm de+p\,\mathrm d(1/\rho)$. It gives
+\begin{equation}
+\rho T\Dt{s}=\Phi-\partial_jq_j+\dot Q,
+\end{equation}
+\begin{equation}
+\partial_t(\rho s)+\partial_j\Big(\rho su_j+\frac{q_j}{T}\Big)=\frac{\Phi}{T}+\frac{k\,\partial_jT\,\partial_jT}{T^2}\ \ge 0\quad(\dot Q=0).
+\end{equation}
+\begin{itemize}[nosep]
+\item Without viscosity and conduction, $\D s/\D t=0$ in smooth flow.
+\item A shock raises the entropy. The entropy condition selects this physical shock.
+\item The scheme must not make a lower entropy. Entropy may rise only at shocks.
+\end{itemize}
+
+\subsection{Numerical checks}
+\begin{itemize}[nosep]
+\item Closed or periodic domain: $\int\rho$, $\int\rho u_i$ and $\int E$ stay constant to round-off ($\sim10^{-14}$).
+\item Open domain: the drift must equal the boundary flux.
+\item Monitor $\int\rho s$. It must rise only at shocks.
+\item Inviscid cylinder at $\Mach=0.2$: any wake entropy is numerical dissipation.
+\item Viscous flow: $\frac{\mathrm d}{\mathrm dt}\int\tfrac12\rho u^2=\int p\theta-\int\Phi+{}$boundary work.
+\end{itemize}

@@ -1,0 +1,82 @@
+\section{Governing equations}
+
+\subsection{Symbols}
+Use index notation. Repeated indices mean summation.
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$\rho$ & density \\
+$u_i$ & velocity component \\
+$p$ & pressure \\
+$e$ & specific internal energy \\
+$E=\rho e+\tfrac12\rho u_ku_k$ & total energy per unit volume \\
+$H=(E+p)/\rho$ & total specific enthalpy \\
+$a=\sqrt{\gamma p/\rho}$ & speed of sound (ideal gas) \\
+$\tau_{ij}$ & viscous stress \\
+$q_j$ & heat flux \\
+$f_i$ & body force per unit mass \\
+$\theta=\partial_k u_k$ & dilatation (volume change rate) \\
+$D/Dt=\partial_t+u_j\partial_j$ & material derivative \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Eulerian form (fixed control volume)}
+The control volume does not move. Fluid crosses its faces.
+Each equation states that the change inside the volume equals the flux through the faces plus the sources.
+\begin{align}
+\partial_t\rho+\partial_j(\rho u_j) &= 0,\\
+\partial_t(\rho u_i)+\partial_j\big(\rho u_iu_j+p\delta_{ij}-\tau_{ij}\big) &= \rho f_i,\\
+\partial_tE+\partial_j\big((E+p)u_j-\tau_{ij}u_i+q_j\big) &= \rho f_iu_i+\dot Q.
+\end{align}
+A finite volume method uses this form directly.
+The sum of the face fluxes telescopes. For this reason the method conserves mass, momentum and energy exactly.
+
+\subsection{Lagrangian form (material blob)}
+The blob moves with the fluid. No mass crosses its skin.
+The Reynolds transport theorem links the two views:
+\begin{equation}
+\frac{\mathrm d}{\mathrm dt}\int_{V(t)}\phi\,\mathrm dV=\int_{V}\big(\partial_t\phi+\partial_j(\phi u_j)\big)\mathrm dV .
+\end{equation}
+With $\D/\D t$, the equations are:
+\begin{align}
+\Dt{\rho} &= -\rho\,\theta,\\
+\rho\Dt{u_i} &= \partial_j\sigma_{ij}+\rho f_i,\qquad \sigma_{ij}=-p\delta_{ij}+\tau_{ij},\\
+\rho\Dt{e} &= -p\,\theta+\Phi-\partial_jq_j+\dot Q,\qquad \Phi=\tau_{ij}\partial_ju_i .
+\end{align}
+$\sigma_{ij}$ is the Cauchy stress. It is the total stress. The viscous stress $\tau_{ij}$ is only a part of it.
+
+\subsection{Closure}
+\begin{itemize}[nosep]
+\item Ideal gas: $p=(\gamma-1)\rho e$ and $p=\rho RT$.
+\item Fourier heat flux: $q_j=-k\,\partial_jT$. Prandtl number: $\Pran=\mu c_p/k\approx0.72$ for air.
+\item Newtonian stress: see Section~\ref{sec:stress}.
+\end{itemize}
+
+\subsection{Meaning of each term}
+\begin{center}
+\small
+\begin{tabular}{@{}p{2.6cm}p{5.2cm}p{5.4cm}@{}}
+\toprule
+Term & Eulerian meaning & Lagrangian meaning \\
+\midrule
+$\theta$ & Net volume outflow from the cell. & Growth rate of the blob volume. This is the compressibility. $\theta=0$ means incompressible. \\
+$-\partial_ip$ & Pressure flux through the faces. & Net push on the blob. \\
+$-p\theta$ & Work of pressure at the faces. & Reversible $p\,\mathrm dV$ work. Compression heats. Expansion cools. \\
+$\Phi\ge0$ & Volume source of heat from friction. & Irreversible heating when the blob changes shape. \\
+$-\partial_jq_j$ & Conduction through the faces. & Heat exchange with the neighbours. \\
+$\rho f_i$ & Momentum source in the cell. & Body force on the blob. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Boundary conditions as physics}
+\begin{itemize}[nosep]
+\item \textbf{No-slip wall:} fluid on the wall has zero velocity. The wall creates vorticity. Diffusion and convection move it into the wake.
+\item \textbf{Thermal wall:} adiabatic ($\partial_nT=0$) or isothermal ($T=T_w$).
+\item \textbf{Slip wall (inviscid):} only $u_in_i=0$. The only force is pressure.
+\item \textbf{Far field:} waves must leave the domain without reflection. Use characteristic variables (Riemann invariants $u_n\pm 2a/(\gamma-1)$).
+\item \textbf{O-grid cut:} periodic in $\theta$. This is only neighbour indexing.
+\end{itemize}

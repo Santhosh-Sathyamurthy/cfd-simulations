@@ -1,0 +1,43 @@
+# One workspace for all C++ CFD projects in this folder.
+# Rule: add a dependency only when a project needs it, and say which project in a comment.
+
+[workspace]
+name = "cfd-cpp"
+channels = ["conda-forge"]
+platforms = ["linux-64"]
+
+[dependencies]
+# C++ toolchain
+cxx-compiler = "*"
+cmake = "*"
+ninja = "*"
+gdb = "*"
+clang-tools = "*"   # clang-format and clang-tidy
+doxygen = "*"
+# Python: plots only (C++ writes CSV, Python reads it)
+python = "3.15.*"   # if the solve fails because a package has no 3.15 build, use "3.14.*"
+numpy = "*"
+polars = "*"
+matplotlib = "*"
+ruff = "*"
+
+[tasks]
+fmt-py = "ruff format ."
+lint-py = "ruff check ."
+fmt-cpp = "find . -path './build*' -prune -o -path './.pixi' -prune -o \\( -name '*.hpp' -o -name '*.cpp' \\) -exec clang-format -i {} +"
+check-fmt-cpp = "find . -path './build*' -prune -o -path './.pixi' -prune -o \\( -name '*.hpp' -o -name '*.cpp' \\) -exec clang-format --dry-run --Werror {} +"
+docs = "doxygen Doxyfile"
+
+[tasks.lint-cpp]
+args = [{ arg = "project", default = "01-euler1d" }]
+cmd = "run-clang-tidy -p build/{{ project }} -quiet -extra-arg=-resource-dir=/usr/lib/clang/23"
+
+# Usage: pixi run build 01-euler1d            or  pixi run build 01-euler1d -DCFD_SANITIZE=ON
+[tasks.build]
+args = ["project", { arg = "flags", default = "" }]
+cmd = "cmake -S {{ project }} -B build/{{ project }} -G Ninja {{ flags }} && cmake --build build/{{ project }}"
+
+# Usage: pixi run check 01-euler1d   (runs every checkpoint of that project)
+[tasks.check]
+args = ["project"]
+cmd = "ctest --test-dir build/{{ project }} --output-on-failure"
