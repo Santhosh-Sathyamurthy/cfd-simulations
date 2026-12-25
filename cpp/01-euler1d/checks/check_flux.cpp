@@ -5,7 +5,7 @@
  */
 #include <type_traits>
 
-#include "check_utils.hpp"
+#include "check_euler.hpp"
 #include "euler1d/flux.hpp"
 
 using namespace checks;
@@ -18,12 +18,6 @@ static_assert(std::is_trivially_copyable_v<Flux>, "Flux must be plain data");
 namespace {
 
 const IdealGas air{.gamma = 1.4};
-
-void expect_flux(const char *what, const Flux &got, const Flux &want) {
-    expect(what, got.mass, want.mass);
-    expect(what, got.mom, want.mom);
-    expect(what, got.energy, want.energy);
-}
 
 /// Hand-computed values. The Sod states have u = 0, so they cannot test the energy flux.
 void check_hand_values() {

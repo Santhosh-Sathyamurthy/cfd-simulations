@@ -4,7 +4,7 @@
  */
 #include <type_traits>
 
-#include "check_utils.hpp"
+#include "check_euler.hpp"
 #include "euler1d/state.hpp"
 
 using namespace checks;
@@ -19,18 +19,6 @@ static_assert(std::is_trivially_copyable_v<Prim> && std::is_trivially_copyable_v
 namespace {
 
 const IdealGas air{.gamma = 1.4};
-
-/**
- * @brief Compare two conservative states component-wise within tolerance.
- * @param what Label printed on failure.
- * @param got  Computed conservative state.
- * @param want Expected conservative state.
- */
-void expect_cons(const char *what, const Cons &got, const Cons &want) {
-    expect(what, got.rho, want.rho);
-    expect(what, got.mom, want.mom);
-    expect(what, got.E, want.E);
-}
 
 /// Hand-computed reference checks; catch sign or factor errors in either direction.
 void check_hand_values() {

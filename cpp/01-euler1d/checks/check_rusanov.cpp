@@ -5,7 +5,7 @@
  */
 #include <cmath>
 
-#include "check_utils.hpp"
+#include "check_euler.hpp"
 #include "euler1d/rusanov.hpp"
 
 using namespace checks;
@@ -14,12 +14,6 @@ using namespace euler1d;
 namespace {
 
 const IdealGas air{.gamma = 1.4};
-
-void expect_flux(const char *what, const Flux &got, const Flux &want) {
-    expect(what, got.mass, want.mass);
-    expect(what, got.mom, want.mom);
-    expect(what, got.energy, want.energy);
-}
 
 /// Consistency: with equal left and right states the dissipation vanishes and the numerical flux
 /// must equal the physical flux. This is required for the scheme to converge.
