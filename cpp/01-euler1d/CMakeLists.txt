@@ -63,6 +63,16 @@ add_executable(check_sod checks/check_sod.cpp)
 target_link_libraries(check_sod PRIVATE euler1d)
 add_test(NAME sod COMMAND check_sod)
 
+# Riemann problem exact solution verification test
+add_executable(check_riemann checks/check_riemann.cpp)
+target_link_libraries(check_riemann PRIVATE euler1d)
+add_test(NAME riemann COMMAND check_riemann)
+
+# Sod shock tube exact solution verification test
+add_executable(check_sod_exact checks/check_sod_exact.cpp)
+target_link_libraries(check_sod_exact PRIVATE euler1d)
+add_test(NAME sod_exact COMMAND check_sod_exact)
+
 # ------------------------------------------------------------------------------
 # Applications
 # ------------------------------------------------------------------------------

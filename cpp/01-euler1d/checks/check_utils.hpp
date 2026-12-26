@@ -28,6 +28,21 @@ inline void expect(const char *what, double got, double want) {
 }
 
 /**
+ * @brief Like `expect`, but with an absolute tolerance chosen by the caller.
+ * @param what      Label printed on failure.
+ * @param got       Computed value.
+ * @param want      Expected reference value.
+ * @param tolerance Largest accepted \f$|\mathrm{got} - \mathrm{want}|\f$.
+ */
+inline void expect_within(const char *what, double got, double want, double tolerance) {
+    if (std::abs(got - want) > tolerance) {
+        std::printf("FAIL %s: got %.15g, want %.15g (tolerance %.3g)\n", what, got, want,
+                    tolerance);
+        ++failures;
+    }
+}
+
+/**
  * @brief Print the summary line and give the process exit code.
  * @param name Checkpoint name shown in the summary.
  * @return 0 if every comparison passed, 1 otherwise. Return this from `main`.

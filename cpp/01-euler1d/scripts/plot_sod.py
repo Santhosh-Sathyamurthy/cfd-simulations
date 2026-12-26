@@ -36,9 +36,12 @@ def main() -> None:
 
     ps.apply_style()
     fig, axes = plt.subplots(2, 2, figsize=(10, 7), sharex=True)
-    for index, path in enumerate(args.csv):
+    scheme_index = 0  # exact solutions do not use up a palette colour
+    for path in args.csv:
         frame = pl.read_csv(path)
-        style = ps.series_style(path.stem, index)
+        style = ps.series_style(path.stem, scheme_index)
+        if "exact" not in path.stem.lower():
+            scheme_index += 1
         for ax, (column, _, _) in zip(axes.flat, PANELS, strict=True):
             ax.plot(frame["x"].to_numpy(), frame[column].to_numpy(), label=path.stem, **style)
 
