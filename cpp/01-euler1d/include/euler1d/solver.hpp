@@ -128,4 +128,38 @@ inline void step_forward_euler(std::vector<Cons> &U, double dx, double dt, const
     }
 }
 
+/// Settings for `advance`. Use designated initializers so the numbers cannot be swapped.
+struct RunSettings {
+    double t_end;                            ///< Final time.
+    double cfl = 0.5;                        ///< CFL number.
+    Boundary left = Boundary::Transmissive;  ///< Left boundary.
+    Boundary right = Boundary::Transmissive; ///< Right boundary.
+};
+
+/**
+ * @brief Advance from time 0 to `t_end` with forward Euler. The last step is shortened to land on
+ * `t_end` exactly.
+ * @param U    Cells with ghosts, updated in place.
+ * @param dx   Cell width.
+ * @param run  Final time, CFL number and boundary types.
+ * @param eos  Equation of state.
+ * @param flux Numerical flux function.
+ * @return Number of steps taken.
+ */
+inline std::size_t advance(std::vector<Cons> &U, double dx, const RunSettings &run,
+                           const IdealGas &eos, NumericalFlux flux) {
+    std::size_t steps = 0;
+    double t = 0.0;
+    while (t < run.t_end) {
+        fill_ghosts(U, run.left, run.right);
+        const double dt_cfl = compute_dt(U, dx, run.cfl, eos);
+        const bool last = dt_cfl >= run.t_end - t;
+        const double dt = last ? run.t_end - t : dt_cfl;
+        step_forward_euler(U, dx, dt, eos, flux);
+        t = last ? run.t_end : t + dt;
+        ++steps;
+    }
+    return steps;
+}
+
 } // namespace euler1d
