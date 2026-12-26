@@ -48,6 +48,11 @@ add_executable(check_rusanov checks/check_rusanov.cpp)
 target_link_libraries(check_rusanov PRIVATE euler1d)
 add_test(NAME rusanov COMMAND check_rusanov)
 
+# SLAU2 (Simple Low-Mach Ausm-family) numerical flux
+add_executable(check_slau2 checks/check_slau2.cpp)
+target_link_libraries(check_slau2 PRIVATE euler1d)
+add_test(NAME slau2 COMMAND check_slau2)
+
 # 1D Euler time-stepping solver
 add_executable(check_solver checks/check_solver.cpp)
 target_link_libraries(check_solver PRIVATE euler1d)
@@ -58,20 +63,25 @@ add_executable(check_io checks/check_io.cpp)
 target_link_libraries(check_io PRIVATE euler1d)
 add_test(NAME io COMMAND check_io)
 
-# End-to-end Sod shock tube verification test
-add_executable(check_sod checks/check_sod.cpp)
-target_link_libraries(check_sod PRIVATE euler1d)
-add_test(NAME sod COMMAND check_sod)
-
-# Riemann problem exact solution verification test
+# Exact Riemann problem solver verification
 add_executable(check_riemann checks/check_riemann.cpp)
 target_link_libraries(check_riemann PRIVATE euler1d)
 add_test(NAME riemann COMMAND check_riemann)
 
-# Sod shock tube exact solution verification test
+# Sod shock tube verification (numerical vs. reference)
+add_executable(check_sod checks/check_sod.cpp)
+target_link_libraries(check_sod PRIVATE euler1d)
+add_test(NAME sod COMMAND check_sod)
+
+# Sod shock tube verification against exact Riemann solution
 add_executable(check_sod_exact checks/check_sod_exact.cpp)
 target_link_libraries(check_sod_exact PRIVATE euler1d)
 add_test(NAME sod_exact COMMAND check_sod_exact)
+
+# Sod shock tube verification using SLAU2 flux
+add_executable(check_sod_slau2 checks/check_sod_slau2.cpp)
+target_link_libraries(check_sod_slau2 PRIVATE euler1d)
+add_test(NAME sod_slau2 COMMAND check_sod_slau2)
 
 # ------------------------------------------------------------------------------
 # Applications
