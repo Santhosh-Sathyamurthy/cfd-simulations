@@ -9,4 +9,7 @@ USE_MDFILE_AS_MAINPAGE = README.md
 EXTRACT_ALL            = YES
 GENERATE_LATEX         = NO
 USE_MATHJAX            = YES
+MATHJAX_VERSION        = MathJax_4
+MATHJAX_RELPATH        = https://cdn.jsdelivr.net/npm/mathjax@4
+MATHJAX_CODEFILE       = mathjax_config.js
 QUIET                  = YES
