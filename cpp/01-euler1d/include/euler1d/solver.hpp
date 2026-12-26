@@ -22,6 +22,7 @@
 
 #include "euler1d/eos.hpp"
 #include "euler1d/flux.hpp"
+#include "euler1d/reconstruction.hpp"
 #include "euler1d/state.hpp"
 
 namespace euler1d {
@@ -65,16 +66,29 @@ inline void fill_ghosts(std::vector<Cons> &U, Boundary left, Boundary right) {
 
 /**
  * @brief Numerical flux at every face, `n + 1` values. Needs valid ghost cells.
- * @param U    Cells with ghosts.
- * @param eos  Equation of state.
- * @param flux Numerical flux function.
+ *
+ * Without a limiter the face states are the cell values (first order). With a limiter the
+ * primitive variables are reconstructed linearly in each cell (MUSCL, second order in smooth flow).
+ *
+ * @param U       Cells with ghosts.
+ * @param eos     Equation of state.
+ * @param flux    Numerical flux function.
+ * @param limiter Slope limiter, or `nullptr` for first order.
  */
 [[nodiscard]] inline std::vector<Flux> face_fluxes(const std::vector<Cons> &U, const IdealGas &eos,
-                                                   NumericalFlux flux) {
+                                                   NumericalFlux flux, Limiter limiter = nullptr) {
     const std::size_t n = interior_cells(U);
+    std::vector<Prim> W(U.size());
+    for (std::size_t i = 0; i < U.size(); ++i) {
+        W[i] = to_prim(U[i], eos);
+    }
+    const std::vector<Prim> slope =
+        limiter != nullptr ? limited_slopes(W, limiter)
+                           : std::vector<Prim>(W.size(), Prim{.rho = 0.0, .u = 0.0, .p = 0.0});
     std::vector<Flux> F(n + 1);
     for (std::size_t i = 0; i <= n; ++i) {
-        F[i] = flux(to_prim(U[i], eos), to_prim(U[i + 1], eos), eos);
+        F[i] =
+            flux(extrapolate(W[i], slope[i], 0.5), extrapolate(W[i + 1], slope[i + 1], -0.5), eos);
     }
     return F;
 }
@@ -115,11 +129,12 @@ inline void fill_ghosts(std::vector<Cons> &U, Boundary left, Boundary right) {
  * @param dt   Time step.
  * @param eos  Equation of state.
  * @param flux Numerical flux function.
+ * @param limiter Slope limiter, or `nullptr` for first order.
  */
 inline void step_forward_euler(std::vector<Cons> &U, double dx, double dt, const IdealGas &eos,
-                               NumericalFlux flux) {
+                               NumericalFlux flux, Limiter limiter = nullptr) {
     const std::size_t n = interior_cells(U);
-    const std::vector<Flux> F = face_fluxes(U, eos, flux);
+    const std::vector<Flux> F = face_fluxes(U, eos, flux, limiter);
     const double dt_dx = dt / dx;
     for (std::size_t i = 1; i <= n; ++i) {
         U[i].rho -= dt_dx * (F[i].mass - F[i - 1].mass);
@@ -134,6 +149,7 @@ struct RunSettings {
     double cfl = 0.5;                        ///< CFL number.
     Boundary left = Boundary::Transmissive;  ///< Left boundary.
     Boundary right = Boundary::Transmissive; ///< Right boundary.
+    Limiter limiter = nullptr;               ///< Slope limiter, `nullptr` for first order.
 };
 
 /**
@@ -155,7 +171,7 @@ inline std::size_t advance(std::vector<Cons> &U, double dx, const RunSettings &r
         const double dt_cfl = compute_dt(U, dx, run.cfl, eos);
         const bool last = dt_cfl >= run.t_end - t;
         const double dt = last ? run.t_end - t : dt_cfl;
-        step_forward_euler(U, dx, dt, eos, flux);
+        step_forward_euler(U, dx, dt, eos, flux, run.limiter);
         t = last ? run.t_end : t + dt;
         ++steps;
     }

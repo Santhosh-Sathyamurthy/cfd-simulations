@@ -52,7 +52,7 @@ def main() -> None:
     for ax in axes[1]:
         ax.set_xlabel(r"$x$")
     handles, labels = axes.flat[0].get_legend_handles_labels()
-    ps.shared_legend(fig, handles, labels)
+    ps.shared_legend(fig, handles, labels, ncol=min(len(handles), 3))
     fig.suptitle("Sod shock tube")
     print("wrote", ps.save_fig(fig, args.output))
 

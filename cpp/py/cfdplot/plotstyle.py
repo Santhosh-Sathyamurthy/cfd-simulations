@@ -104,31 +104,36 @@ def style_axes(ax, spines=("left", "bottom", "top", "right"), grid=False, minor=
     for side in ("left", "right", "top", "bottom"):
         ax.spines[side].set_visible(side in spines)
     if minor:
-        ax.xaxis.set_minor_locator(AutoMinorLocator())
-        ax.yaxis.set_minor_locator(AutoMinorLocator())
+        # AutoMinorLocator does not work on logarithmic axes, which have their own minor ticks.
+        if ax.get_xscale() == "linear":
+            ax.xaxis.set_minor_locator(AutoMinorLocator())
+        if ax.get_yscale() == "linear":
+            ax.yaxis.set_minor_locator(AutoMinorLocator())
     if grid:
         ax.grid(True, which="major", linewidth=0.6, alpha=0.3)
     else:
         ax.grid(False, which="both")
 
 
-def series_style(label: str, index: int = 0) -> dict:
+def series_style(label: str, index: int = 0, connect: bool = False) -> dict:
     """Line keywords for one labelled series.
 
     A label that contains "exact" is a reference solution: a black line, no markers. Every other
-    series takes the palette colour ``index`` with a marker on every k-th point, so a scheme
-    stays readable on a dense grid.
+    series takes the palette colour ``index``. By default it is drawn as markers only, with a marker
+    on every second point, so a scheme stays readable on a dense grid. With ``connect=True`` it is
+    a line with a marker on every point, for convergence plots.
     """
     if "exact" in label.lower():
         return {"color": pc.EXACT_COLOR, "ls": "solid", "lw": 1.6, "zorder": 1}
-    return {
+    style = {
         "color": COLOR_CYCLE[index % len(COLOR_CYCLE)],
-        "ls": "none",
         "marker": "os^vDP"[index % 6],
         "ms": 4.5,
-        "markevery": 2,
         "zorder": 2,
     }
+    if connect:
+        return {**style, "ls": "solid", "lw": 1.6, "ms": 6}
+    return {**style, "ls": "none", "markevery": 2}
 
 
 def shared_legend(fig, handles, labels, ncol=None, y=0.0):

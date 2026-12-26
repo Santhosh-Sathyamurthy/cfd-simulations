@@ -7,15 +7,21 @@ project(euler1d LANGUAGES CXX)
 # Shared compiler flags, warnings, and C++ standard settings
 include(${CMAKE_CURRENT_LIST_DIR}/../cmake/cfd_options.cmake)
 
-# Register each checkpoint executable with CTest via add_test()
+# Enable CTest discovery for targets registered with add_test()
 enable_testing()
+
+# Helper to register a checkpoint executable, link a target, and wire it to CTest
+function(euler1d_add_check name source dep)
+  set(target "check_${name}")
+  add_executable(${target} ${source})
+  target_link_libraries(${target} PRIVATE ${dep})
+  add_test(NAME ${name} COMMAND ${target})
+endfunction()
 
 # ------------------------------------------------------------------------------
 # Baseline Sanity Check (no solver headers required)
 # ------------------------------------------------------------------------------
-add_executable(check_hello checks/check_hello.cpp)
-target_link_libraries(check_hello PRIVATE cfd_options)
-add_test(NAME hello COMMAND check_hello)
+euler1d_add_check(hello checks/check_hello.cpp cfd_options)
 
 # ------------------------------------------------------------------------------
 # Core Solver Library (header-only INTERFACE target)
@@ -29,59 +35,43 @@ target_link_libraries(euler1d INTERFACE cfd_options)
 # Unit / Checkpoint Tests
 # ------------------------------------------------------------------------------
 # Fluid state representation (conservative and primitive variables)
-add_executable(check_state checks/check_state.cpp)
-target_link_libraries(check_state PRIVATE euler1d)
-add_test(NAME state COMMAND check_state)
+euler1d_add_check(state checks/check_state.cpp euler1d)
 
 # Equation of state (ideal gas law)
-add_executable(check_eos checks/check_eos.cpp)
-target_link_libraries(check_eos PRIVATE euler1d)
-add_test(NAME eos COMMAND check_eos)
+euler1d_add_check(eos checks/check_eos.cpp euler1d)
 
 # Physical flux evaluation
-add_executable(check_flux checks/check_flux.cpp)
-target_link_libraries(check_flux PRIVATE euler1d)
-add_test(NAME flux COMMAND check_flux)
+euler1d_add_check(flux checks/check_flux.cpp euler1d)
 
 # Rusanov (local Lax-Friedrichs) numerical flux
-add_executable(check_rusanov checks/check_rusanov.cpp)
-target_link_libraries(check_rusanov PRIVATE euler1d)
-add_test(NAME rusanov COMMAND check_rusanov)
+euler1d_add_check(rusanov checks/check_rusanov.cpp euler1d)
 
-# SLAU2 (Simple Low-Mach Ausm-family) numerical flux
-add_executable(check_slau2 checks/check_slau2.cpp)
-target_link_libraries(check_slau2 PRIVATE euler1d)
-add_test(NAME slau2 COMMAND check_slau2)
+# SLAU2 (Simple Low-Mach AUSM-family) numerical flux
+euler1d_add_check(slau2 checks/check_slau2.cpp euler1d)
+
+# Slope/flux limiters for high-resolution reconstruction
+euler1d_add_check(limiters checks/check_limiters.cpp euler1d)
+
+# MUSCL spatial reconstruction
+euler1d_add_check(muscl checks/check_muscl.cpp euler1d)
 
 # 1D Euler time-stepping solver
-add_executable(check_solver checks/check_solver.cpp)
-target_link_libraries(check_solver PRIVATE euler1d)
-add_test(NAME solver COMMAND check_solver)
+euler1d_add_check(solver checks/check_solver.cpp euler1d)
 
 # File/console I/O helpers
-add_executable(check_io checks/check_io.cpp)
-target_link_libraries(check_io PRIVATE euler1d)
-add_test(NAME io COMMAND check_io)
+euler1d_add_check(io checks/check_io.cpp euler1d)
 
 # Exact Riemann problem solver verification
-add_executable(check_riemann checks/check_riemann.cpp)
-target_link_libraries(check_riemann PRIVATE euler1d)
-add_test(NAME riemann COMMAND check_riemann)
+euler1d_add_check(riemann checks/check_riemann.cpp euler1d)
 
 # Sod shock tube verification (numerical vs. reference)
-add_executable(check_sod checks/check_sod.cpp)
-target_link_libraries(check_sod PRIVATE euler1d)
-add_test(NAME sod COMMAND check_sod)
+euler1d_add_check(sod checks/check_sod.cpp euler1d)
 
 # Sod shock tube verification against exact Riemann solution
-add_executable(check_sod_exact checks/check_sod_exact.cpp)
-target_link_libraries(check_sod_exact PRIVATE euler1d)
-add_test(NAME sod_exact COMMAND check_sod_exact)
+euler1d_add_check(sod_exact checks/check_sod_exact.cpp euler1d)
 
 # Sod shock tube verification using SLAU2 flux
-add_executable(check_sod_slau2 checks/check_sod_slau2.cpp)
-target_link_libraries(check_sod_slau2 PRIVATE euler1d)
-add_test(NAME sod_slau2 COMMAND check_sod_slau2)
+euler1d_add_check(sod_slau2 checks/check_sod_slau2.cpp euler1d)
 
 # ------------------------------------------------------------------------------
 # Applications
@@ -89,3 +79,7 @@ add_test(NAME sod_slau2 COMMAND check_sod_slau2)
 # Standalone Sod shock tube runner
 add_executable(sod apps/sod.cpp)
 target_link_libraries(sod PRIVATE euler1d)
+
+# Grid-convergence study across numerical schemes (see apps/convergence.cpp)
+add_executable(convergence apps/convergence.cpp)
+target_link_libraries(convergence PRIVATE euler1d)

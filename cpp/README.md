@@ -28,6 +28,11 @@ Run the Sod shock tube and plot it:
  
     build/01-euler1d/sod 400 0.2 0.5 01-euler1d/data/sod_rusanov_n400.csv
     pixi run python 01-euler1d/scripts/plot_sod.py 01-euler1d/data/sod_rusanov_n400.csv
+    build/01-euler1d/convergence                              # CFL 0.1, writes data/sod_convergence.csv
+    pixi run python 01-euler1d/scripts/plot_convergence.py    # figure plus table of observed orders
+    build/01-euler1d/sod --n=400 --flux=slau2 --limiter=vanleer --cfl=0.1
+    pixi run python 01-euler1d/scripts/plot_sod.py 01-euler1d/data/sod_exact_n400.csv \
+        01-euler1d/data/sod_slau2_n400.csv 01-euler1d/data/sod_slau2_vanleer_n400.csv
  
 Debug build with sanitizers: `pixi run build 01-euler1d -DCFD_SANITIZE=ON`.
  
