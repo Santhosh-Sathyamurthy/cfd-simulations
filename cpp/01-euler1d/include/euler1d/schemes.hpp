@@ -4,8 +4,11 @@
  */
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <format>
 #include <optional>
+#include <string>
 #include <string_view>
 
 #include "euler1d/reconstruction.hpp"
@@ -65,6 +68,27 @@ inline constexpr std::array<NamedLimiter, 6> limiters{
         }
     }
     return std::nullopt;
+}
+
+/// The time integrator with this name (`euler` or `rk3`), or an empty optional.
+[[nodiscard]] inline std::optional<TimeIntegrator> find_integrator(std::string_view name) {
+    if (name == "euler") {
+        return TimeIntegrator::ForwardEuler;
+    }
+    if (name == "rk3") {
+        return TimeIntegrator::SspRk3;
+    }
+    return std::nullopt;
+}
+
+/**
+ * @brief Tag of one run configuration, used for directory and file names: `cfl0p1` for forward
+ * Euler at CFL 0.1, `rk3_cfl0p5` for SSP-RK3 at CFL 0.5. The decimal point becomes `p`.
+ */
+[[nodiscard]] inline std::string run_tag(TimeIntegrator integrator, double cfl) {
+    std::string cfl_text = std::format("{}", cfl);
+    std::ranges::replace(cfl_text, '.', 'p');
+    return (integrator == TimeIntegrator::SspRk3 ? "rk3_cfl" : "cfl") + cfl_text;
 }
 
 } // namespace euler1d

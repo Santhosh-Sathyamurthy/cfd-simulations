@@ -58,3 +58,9 @@ depends-on = [
   "docs",
 ]
 
+# Usage: pixi run sod-study            (forward Euler, CFL 0.1)
+#        pixi run sod-study rk3        (SSP-RK3, CFL 0.5)
+# Run `pixi run build 01-euler1d` first. Writes data/ and figs/ under a tag directory.
+[tasks.sod-study]
+args = [{ arg = "integrator", default = "euler" }]
+cmd = "python 01-euler1d/scripts/run_sod_study.py --integrator {{ integrator }}"

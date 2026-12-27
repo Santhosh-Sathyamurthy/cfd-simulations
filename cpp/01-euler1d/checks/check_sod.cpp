@@ -8,6 +8,8 @@
  */
 #include <cmath>
 #include <cstddef>
+#include <cstdio>
+#include <exception>
 #include <vector>
 
 #include "check_euler.hpp"
@@ -80,15 +82,20 @@ void check_star_state_and_shock(const std::vector<Cons> &U, double dx) {
 } // namespace
 
 int main() {
-    check_initial_condition();
+    try {
+        check_initial_condition();
 
-    const std::size_t n = 400;
-    const double dx = 1.0 / static_cast<double>(n);
-    std::vector<Cons> U = sod_initial(n, air);
-    const std::size_t steps = advance(U, dx, {.t_end = 0.2}, air, rusanov_flux);
-    expect("steps taken", steps > 0 ? 1.0 : 0.0, 1.0);
+        const std::size_t n = 400;
+        const double dx = 1.0 / static_cast<double>(n);
+        std::vector<Cons> U = sod_initial(n, air);
+        const std::size_t steps = advance(U, dx, {.t_end = 0.2}, air, rusanov_flux);
+        expect("steps taken", steps > 0 ? 1.0 : 0.0, 1.0);
 
-    check_totals_and_positivity(U, dx);
-    check_star_state_and_shock(U, dx);
+        check_totals_and_positivity(U, dx);
+        check_star_state_and_shock(U, dx);
+    } catch (const std::exception &err) {
+        std::printf("sod: exception: %s\n", err.what());
+        return 1;
+    }
     return report("sod");
 }

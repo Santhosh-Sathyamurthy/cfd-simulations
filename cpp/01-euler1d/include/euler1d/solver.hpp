@@ -14,12 +14,13 @@
 #pragma once
 
 #include <algorithm>
-#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <stdexcept>
 #include <vector>
 
+#include "euler1d/boundary.hpp"
 #include "euler1d/eos.hpp"
 #include "euler1d/flux.hpp"
 #include "euler1d/reconstruction.hpp"
@@ -30,15 +31,19 @@ namespace euler1d {
 /// Signature shared by every numerical flux (see `rusanov_flux`).
 using NumericalFlux = Flux (*)(const Prim &, const Prim &, const IdealGas &);
 
-/// How a boundary fills its ghost cell.
-enum class Boundary : std::uint8_t {
-    Transmissive, ///< Ghost copies the neighbour: zero gradient, waves leave freely.
-    Reflective,   ///< Ghost mirrors the neighbour with reversed momentum: a solid wall.
+/// Time integrator.
+enum class TimeIntegrator : std::uint8_t {
+    ForwardEuler, ///< First order in time. Needs CFL 0.1 or less with a second-order
+                  ///< reconstruction.
+    SspRk3,       ///< Third-order strong-stability-preserving Runge-Kutta (Shu and Osher).
 };
 
 /// Number of interior cells (the vector holds two more, the ghosts).
+/// @throws std::invalid_argument if the vector is too short to hold one cell and two ghosts.
 [[nodiscard]] inline std::size_t interior_cells(const std::vector<Cons> &U) {
-    assert(U.size() >= 3);
+    if (U.size() < 3) {
+        throw std::invalid_argument("need one interior cell and two ghost cells");
+    }
     return U.size() - 2;
 }
 
@@ -74,16 +79,18 @@ inline void fill_ghosts(std::vector<Cons> &U, Boundary left, Boundary right) {
  * @param eos     Equation of state.
  * @param flux    Numerical flux function.
  * @param limiter Slope limiter, or `nullptr` for first order.
+ * @param bc      Boundary types, needed for the slopes in the ghost cells.
  */
 [[nodiscard]] inline std::vector<Flux> face_fluxes(const std::vector<Cons> &U, const IdealGas &eos,
-                                                   NumericalFlux flux, Limiter limiter = nullptr) {
+                                                   NumericalFlux flux, Limiter limiter = nullptr,
+                                                   const Boundaries &bc = {}) {
     const std::size_t n = interior_cells(U);
     std::vector<Prim> W(U.size());
     for (std::size_t i = 0; i < U.size(); ++i) {
         W[i] = to_prim(U[i], eos);
     }
     const std::vector<Prim> slope =
-        limiter != nullptr ? limited_slopes(W, limiter)
+        limiter != nullptr ? limited_slopes(W, limiter, bc)
                            : std::vector<Prim>(W.size(), Prim{.rho = 0.0, .u = 0.0, .p = 0.0});
     std::vector<Flux> F(n + 1);
     for (std::size_t i = 0; i <= n; ++i) {
@@ -130,11 +137,13 @@ inline void fill_ghosts(std::vector<Cons> &U, Boundary left, Boundary right) {
  * @param eos  Equation of state.
  * @param flux Numerical flux function.
  * @param limiter Slope limiter, or `nullptr` for first order.
+ * @param bc      Boundary types (only used with a limiter).
  */
 inline void step_forward_euler(std::vector<Cons> &U, double dx, double dt, const IdealGas &eos,
-                               NumericalFlux flux, Limiter limiter = nullptr) {
+                               NumericalFlux flux, Limiter limiter = nullptr,
+                               const Boundaries &bc = {}) {
     const std::size_t n = interior_cells(U);
-    const std::vector<Flux> F = face_fluxes(U, eos, flux, limiter);
+    const std::vector<Flux> F = face_fluxes(U, eos, flux, limiter, bc);
     const double dt_dx = dt / dx;
     for (std::size_t i = 1; i <= n; ++i) {
         U[i].rho -= dt_dx * (F[i].mass - F[i - 1].mass);
@@ -150,7 +159,89 @@ struct RunSettings {
     Boundary left = Boundary::Transmissive;  ///< Left boundary.
     Boundary right = Boundary::Transmissive; ///< Right boundary.
     Limiter limiter = nullptr;               ///< Slope limiter, `nullptr` for first order.
+    TimeIntegrator integrator = TimeIntegrator::ForwardEuler; ///< Time integrator.
 };
+
+/**
+ * @brief Right-hand side \f$L(\mathbf U) = -(\mathbf F_{i+1/2} - \mathbf F_{i-1/2})/\Delta x\f$ of
+ * the semi-discrete equations on the interior cells. The ghost entries of the result are zero.
+ * @pre Ghost cells are filled.
+ */
+[[nodiscard]] inline std::vector<Cons> spatial_operator(const std::vector<Cons> &U, double dx,
+                                                        const IdealGas &eos, NumericalFlux flux,
+                                                        Limiter limiter = nullptr,
+                                                        const Boundaries &bc = {}) {
+    const std::size_t n = interior_cells(U);
+    const std::vector<Flux> F = face_fluxes(U, eos, flux, limiter, bc);
+    std::vector<Cons> L(U.size(), Cons{.rho = 0.0, .mom = 0.0, .E = 0.0});
+    for (std::size_t i = 1; i <= n; ++i) {
+        L[i] = {
+            .rho = -(F[i].mass - F[i - 1].mass) / dx,
+            .mom = -(F[i].mom - F[i - 1].mom) / dx,
+            .E = -(F[i].energy - F[i - 1].energy) / dx,
+        };
+    }
+    return L;
+}
+
+/**
+ * @brief One Shu-Osher stage: \f$w\,\mathbf U^{old} + (1 - w)\,(\mathbf U^{stage} + \Delta t\,
+ * L(\mathbf U^{stage}))\f$ on the interior cells. Each stage is a convex combination of forward
+ * Euler steps, so the strong stability of forward Euler carries over to the whole RK step.
+ * @pre The ghost cells of `U_stage` are filled.
+ */
+// The three doubles are named at all three call sites, within five lines.
+// NOLINTBEGIN(bugprone-easily-swappable-parameters)
+[[nodiscard]] inline std::vector<Cons> rk_stage(const std::vector<Cons> &U_old,
+                                                const std::vector<Cons> &U_stage, double weight_old,
+                                                double dx, double dt, const IdealGas &eos,
+                                                NumericalFlux flux, Limiter limiter,
+                                                const Boundaries &bc) {
+    const std::vector<Cons> L = spatial_operator(U_stage, dx, eos, flux, limiter, bc);
+    std::vector<Cons> result = U_stage;
+    const double w_new = 1.0 - weight_old;
+    for (std::size_t i = 1; i + 1 < U_stage.size(); ++i) {
+        result[i] = {
+            .rho = (weight_old * U_old[i].rho) + (w_new * (U_stage[i].rho + (dt * L[i].rho))),
+            .mom = (weight_old * U_old[i].mom) + (w_new * (U_stage[i].mom + (dt * L[i].mom))),
+            .E = (weight_old * U_old[i].E) + (w_new * (U_stage[i].E + (dt * L[i].E))),
+        };
+    }
+    return result;
+}
+// NOLINTEND(bugprone-easily-swappable-parameters)
+
+/**
+ * @brief One step of the third-order SSP Runge-Kutta method (Shu and Osher).
+ *
+ * \f[
+ *   \mathbf U^{(1)} = \mathbf U^n + \Delta t\,L(\mathbf U^n),\quad
+ *   \mathbf U^{(2)} = \tfrac34\mathbf U^n + \tfrac14\big(\mathbf U^{(1)} + \Delta t\,L(\mathbf
+ * U^{(1)})\big),\quad
+ *   \mathbf U^{n+1} = \tfrac13\mathbf U^n + \tfrac23\big(\mathbf U^{(2)} + \Delta t\,L(\mathbf
+ * U^{(2)})\big)
+ * \f]
+ *
+ * The ghost cells are refilled before every stage, because each stage needs the boundary
+ * condition applied to its own state.
+ *
+ * @param U    Cells with ghosts, updated in place.
+ * @param dx   Cell width.
+ * @param dt   Time step.
+ * @param eos  Equation of state.
+ * @param flux Numerical flux function.
+ * @param run  Only `limiter`, `left` and `right` are used.
+ */
+inline void step_ssp_rk3(std::vector<Cons> &U, double dx, double dt, const IdealGas &eos,
+                         NumericalFlux flux, const RunSettings &run) {
+    const Boundaries bc{.left = run.left, .right = run.right};
+    fill_ghosts(U, run.left, run.right);
+    std::vector<Cons> U1 = rk_stage(U, U, 0.0, dx, dt, eos, flux, run.limiter, bc);
+    fill_ghosts(U1, run.left, run.right);
+    std::vector<Cons> U2 = rk_stage(U, U1, 0.75, dx, dt, eos, flux, run.limiter, bc);
+    fill_ghosts(U2, run.left, run.right);
+    U = rk_stage(U, U2, 1.0 / 3.0, dx, dt, eos, flux, run.limiter, bc);
+}
 
 /**
  * @brief Advance from time 0 to `t_end` with forward Euler. The last step is shortened to land on
@@ -171,7 +262,12 @@ inline std::size_t advance(std::vector<Cons> &U, double dx, const RunSettings &r
         const double dt_cfl = compute_dt(U, dx, run.cfl, eos);
         const bool last = dt_cfl >= run.t_end - t;
         const double dt = last ? run.t_end - t : dt_cfl;
-        step_forward_euler(U, dx, dt, eos, flux, run.limiter);
+        if (run.integrator == TimeIntegrator::SspRk3) {
+            step_ssp_rk3(U, dx, dt, eos, flux, run);
+        } else {
+            step_forward_euler(U, dx, dt, eos, flux, run.limiter,
+                               {.left = run.left, .right = run.right});
+        }
         t = last ? run.t_end : t + dt;
         ++steps;
     }

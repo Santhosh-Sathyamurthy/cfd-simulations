@@ -73,6 +73,12 @@ euler1d_add_check(sod_exact checks/check_sod_exact.cpp euler1d)
 # Sod shock tube verification using SLAU2 flux
 euler1d_add_check(sod_slau2 checks/check_sod_slau2.cpp euler1d)
 
+# SSP-RK3 (3rd-order Runge-Kutta) time integrator verification
+euler1d_add_check(rk3 checks/check_rk3.cpp euler1d)
+
+# Solution diagnostics and conservation/error metrics verification
+euler1d_add_check(diagnostics checks/check_diagnostics.cpp euler1d)
+
 # ------------------------------------------------------------------------------
 # Applications
 # ------------------------------------------------------------------------------

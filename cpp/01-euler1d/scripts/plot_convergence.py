@@ -3,7 +3,8 @@
 Usage:
     python 01-euler1d/scripts/plot_convergence.py [CSV] [-o 01-euler1d/figs/sod_convergence.svg]
 
-The CSV comes from the `convergence` program (columns scheme, n, cfl, l1_rho, l1_u, l1_p). The
+The CSV comes from the `convergence` program (columns integrator, scheme, n, cfl, l1_rho, l1_u,
+l1_p; the integrator column is optional and defaults to forward Euler). The
 figure shows the L1 error of density, velocity and pressure against the number of cells on
 logarithmic axes, with reference slopes for first and second order. The observed order between
 successive grids is printed as a table.
@@ -41,21 +42,19 @@ def observed_orders(frame: pl.DataFrame, column: str) -> pl.DataFrame:
     )
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "csv", nargs="?", type=Path, default=Path("01-euler1d/data/sod_convergence.csv")
-    )
-    parser.add_argument(
-        "-o", "--output", type=Path, default=Path("01-euler1d/figs/sod_convergence.svg")
-    )
-    args = parser.parse_args()
+INTEGRATOR_NAMES = {"euler": "forward Euler", "rk3": "SSP-RK3"}
 
-    frame = pl.read_csv(args.csv)
+
+def plot_convergence(csv: Path, output: Path) -> tuple[Path, pl.DataFrame]:
+    """Plot the convergence figure. Returns the file path and the table of observed orders."""
+    frame = pl.read_csv(csv)
+    if "integrator" not in frame.columns:
+        frame = frame.with_columns(pl.lit("euler").alias("integrator"))
     schemes = frame["scheme"].unique(maintain_order=True).to_list()
     cfl = frame["cfl"].unique().to_list()
+    integrator = INTEGRATOR_NAMES.get(frame["integrator"][0], frame["integrator"][0])
 
-    ps.apply_style()
+    ps.apply_style(verbose=False)
     fig, axes = plt.subplots(1, 3, figsize=(15, 4.8), gridspec_kw={"wspace": 0.38})
     for ax, (column, ylabel, tag) in zip(axes, PANELS, strict=True):
         for index, scheme in enumerate(schemes):
@@ -84,17 +83,29 @@ def main() -> None:
         ax.set_ylabel(ylabel)
     handles, labels = axes[0].get_legend_handles_labels()
     ps.shared_legend(fig, handles, labels, ncol=4)
-    fig.suptitle(f"Sod shock tube, $t = 0.2$, forward Euler, CFL {cfl[0]:g}", y=1.08)
-    print("wrote", ps.save_fig(fig, args.output))
+    fig.suptitle(f"Sod shock tube, $t = 0.2$, {integrator}, CFL {cfl[0]:g}", y=1.08)
+    saved = ps.save_fig(fig, output)
+    plt.close(fig)
+    return saved, observed_orders(frame, "l1_rho")
 
-    for column, _, _ in PANELS:
-        table = observed_orders(frame, column)
-        print(f"\nobserved order of {column}")
-        print(
-            table.pivot(on="n", index="scheme", values="order", maintain_order=True).with_columns(
-                pl.exclude("scheme").round(2)
-            )
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "csv", nargs="?", type=Path, default=Path("01-euler1d/data/cfl0p1/sod_convergence.csv")
+    )
+    parser.add_argument(
+        "-o", "--output", type=Path, default=Path("01-euler1d/figs/sod_convergence.svg")
+    )
+    args = parser.parse_args()
+    saved, orders = plot_convergence(args.csv, args.output)
+    print("wrote", saved)
+    print("\nobserved order of the L1 density error")
+    print(
+        orders.pivot(on="n", index="scheme", values="order", maintain_order=True).with_columns(
+            pl.exclude("scheme").round(2)
         )
+    )
 
 
 if __name__ == "__main__":

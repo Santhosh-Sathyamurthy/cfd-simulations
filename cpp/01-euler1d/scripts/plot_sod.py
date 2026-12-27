@@ -1,4 +1,7 @@
-"""Plot Sod shock tube CSV files (columns x, rho, u, p, e) as four panels.
+"""Plot Sod shock tube CSV files (columns x, rho, u, p, e) as six panels.
+
+The panels show density, velocity, pressure, specific internal energy, specific entropy and Mach
+number. Entropy and Mach number are computed here from the CSV columns for an ideal gas.
 
 Usage:
     python 01-euler1d/scripts/plot_sod.py FILE.csv [FILE2.csv ...] [-o 01-euler1d/figs/sod.svg]
@@ -10,7 +13,9 @@ the reference solution.
 from __future__ import annotations
 
 import argparse
+import re
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -25,26 +30,57 @@ PANELS = (
     ("u", r"$u$", "(b)"),
     ("p", r"$p$", "(c)"),
     ("e", r"$e$", "(d)"),
+    ("s", r"$s$", "(e)"),
+    ("mach", r"$M$", "(f)"),
 )
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("csv", nargs="+", type=Path, help="CSV files to plot")
-    parser.add_argument("-o", "--output", type=Path, default=Path("01-euler1d/figs/sod.svg"))
-    args = parser.parse_args()
+_STEM = re.compile(r"^sod_(?P<scheme>.+?)(?:_(?:rk3_)?cfl\d+(?:p\d+)?)?_n(?P<n>\d+)$")
 
-    ps.apply_style()
-    fig, axes = plt.subplots(2, 2, figsize=(10, 7), sharex=True)
+
+def label_for(path: Path, show_n: bool) -> str:
+    """Short legend label from a file name like `sod_slau2_vanleer_cfl0p1_n400`: `slau2 + vanleer`.
+
+    The grid size is appended when `show_n` is true. Names that do not match are used as they are.
+    """
+    match = _STEM.match(path.stem)
+    if match is None:
+        return path.stem
+    label = match["scheme"].replace("_", " + ")
+    return f"{label}, N = {match['n']}" if show_n and label != "exact" else label
+
+
+def load_profile(path: Path, gamma: float = 1.4) -> pl.DataFrame:
+    """Read one CSV and add the specific entropy and the Mach number.
+
+    s = ln(p / rho^gamma) / (gamma - 1) is constant in a rarefaction and jumps up at the contact and
+    the shock. M = |u| / a with a = sqrt(gamma p / rho).
+    """
+    return pl.read_csv(path).with_columns(
+        ((pl.col("p") / pl.col("rho") ** gamma).log() / (gamma - 1.0)).alias("s"),
+        (pl.col("u").abs() / (gamma * pl.col("p") / pl.col("rho")).sqrt()).alias("mach"),
+    )
+
+
+def plot_profiles(
+    paths: Sequence[Path],
+    output: Path,
+    title: str = "Sod shock tube",
+    gamma: float = 1.4,
+) -> Path:
+    """Plot the six panels for the given CSV files and save the figure. Returns the file path."""
+    ps.apply_style(verbose=False)
+    fig, axes = plt.subplots(2, 3, figsize=(15, 7), sharex=True)
+    grids = {m["n"] for p in paths if (m := _STEM.match(p.stem)) and m["scheme"] != "exact"}
     scheme_index = 0  # exact solutions do not use up a palette colour
-    for path in args.csv:
-        frame = pl.read_csv(path)
-        style = ps.series_style(path.stem, scheme_index)
-        if "exact" not in path.stem.lower():
+    for path in paths:
+        frame = load_profile(path, gamma)
+        label = label_for(path, show_n=len(grids) > 1)
+        style = ps.series_style(label, scheme_index)
+        if "exact" not in label.lower():
             scheme_index += 1
         for ax, (column, _, _) in zip(axes.flat, PANELS, strict=True):
-            ax.plot(frame["x"].to_numpy(), frame[column].to_numpy(), label=path.stem, **style)
-
+            ax.plot(frame["x"].to_numpy(), frame[column].to_numpy(), label=label, **style)
     for ax, (_, ylabel, tag) in zip(axes.flat, PANELS, strict=True):
         ps.style_axes(ax)
         ps.panel_label(ax, tag, dx=0.0, dy=1.12)
@@ -53,8 +89,19 @@ def main() -> None:
         ax.set_xlabel(r"$x$")
     handles, labels = axes.flat[0].get_legend_handles_labels()
     ps.shared_legend(fig, handles, labels, ncol=min(len(handles), 3))
-    fig.suptitle("Sod shock tube")
-    print("wrote", ps.save_fig(fig, args.output))
+    fig.suptitle(title, y=1.0)
+    saved = ps.save_fig(fig, output)
+    plt.close(fig)
+    return saved
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("csv", nargs="+", type=Path, help="CSV files to plot")
+    parser.add_argument("-o", "--output", type=Path, default=Path("01-euler1d/figs/sod.svg"))
+    parser.add_argument("--gamma", type=float, default=1.4)
+    args = parser.parse_args()
+    print("wrote", plot_profiles(args.csv, args.output, gamma=args.gamma))
 
 
 if __name__ == "__main__":

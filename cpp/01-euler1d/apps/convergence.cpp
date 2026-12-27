@@ -3,14 +3,15 @@
  * @brief Grid-convergence study of the Sod shock tube for several schemes.
  *
  * Runs each scheme on 100, 200, 400, 800 and 1600 cells and writes the L1 errors against the
- * exact solution to one CSV with the columns `scheme,n,cfl,l1_rho,l1_u,l1_p`. Plot it with
- * `scripts/plot_convergence.py`.
+ * exact solution to one CSV with the columns `integrator,scheme,n,cfl,l1_rho,l1_u,l1_p`. Plot it
+ * with `scripts/plot_convergence.py`.
  *
- * Usage: `convergence [--t=0.2] [--cfl=0.1] [--out=data/sod_convergence.csv]`
+ * Usage: `convergence [--integrator=euler] [--cfl=0.1] [--t=0.2] [--out=PATH]`
  *
- * Every scheme uses the same CFL number so the comparison is fair. Forward Euler with a
- * second-order reconstruction needs a small CFL number, hence the default 0.1 (0.25 lets the MC
- * limiter oscillate on fine grids).
+ * Defaults: forward Euler with CFL 0.1, or SSP-RK3 with CFL 0.5. Every scheme uses the same CFL
+ * number so the comparison is fair. Forward Euler with a second-order reconstruction needs a small
+ * CFL number (0.25 lets the MC limiter oscillate on fine grids). The default output is
+ * `data/<tag>/sod_convergence.csv`, with the tag from `run_tag`.
  */
 #include <array>
 #include <cstddef>
@@ -19,6 +20,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -56,20 +58,32 @@ constexpr std::array<std::size_t, 5> resolutions{100, 200, 400, 800, 1600};
 
 int main(int argc, char **argv) {
     try {
+        std::string integrator_name = "euler";
+        std::optional<double> cfl_option;
         double t_end = 0.2;
-        double cfl = 0.1;
-        std::string path = "01-euler1d/data/sod_convergence.csv";
+        std::string path;
         const std::vector<std::string> args(argv + 1, argv + argc);
         for (const std::string &arg : args) {
             if (arg.starts_with("--t=")) {
                 t_end = std::stod(arg.substr(4));
             } else if (arg.starts_with("--cfl=")) {
-                cfl = std::stod(arg.substr(6));
+                cfl_option = std::stod(arg.substr(6));
+            } else if (arg.starts_with("--integrator=")) {
+                integrator_name = arg.substr(13);
             } else if (arg.starts_with("--out=")) {
                 path = arg.substr(6);
             } else {
                 throw std::invalid_argument("unknown argument '" + arg + "'");
             }
+        }
+        const auto integrator = find_integrator(integrator_name);
+        if (!integrator) {
+            throw std::invalid_argument("unknown integrator '" + integrator_name +
+                                        "' (use euler or rk3)");
+        }
+        const double cfl = cfl_option.value_or(*integrator == TimeIntegrator::SspRk3 ? 0.5 : 0.1);
+        if (path.empty()) {
+            path = std::format("data/{}/sod_convergence.csv", run_tag(*integrator, cfl));
         }
         const std::filesystem::path out_path(path);
         if (out_path.has_parent_path()) {
@@ -79,7 +93,7 @@ int main(int argc, char **argv) {
         if (!out) {
             throw std::runtime_error("cannot open " + path);
         }
-        out << "scheme,n,cfl,l1_rho,l1_u,l1_p\n";
+        out << "integrator,scheme,n,cfl,l1_rho,l1_u,l1_p\n";
 
         const IdealGas air{.gamma = 1.4};
         for (const Scheme &scheme : schemes) {
@@ -94,12 +108,15 @@ int main(int argc, char **argv) {
             for (const std::size_t n : resolutions) {
                 const double dx = 1.0 / static_cast<double>(n);
                 std::vector<Cons> U = sod_initial(n, air);
-                advance(U, dx, {.t_end = t_end, .cfl = cfl, .limiter = *limiter}, air, *flux);
+                advance(
+                    U, dx,
+                    {.t_end = t_end, .cfl = cfl, .limiter = *limiter, .integrator = *integrator},
+                    air, *flux);
                 const std::vector<Cons> exact =
                     sample_cells(n, t_end, sod_left, sod_right, sod_x0, air);
                 const Errors e = l1_errors(U, exact, dx, air);
-                out << std::format("{},{},{},{:.8e},{:.8e},{:.8e}\n", name, n, cfl, e.rho, e.u,
-                                   e.p);
+                out << std::format("{},{},{},{},{:.8e},{:.8e},{:.8e}\n", integrator_name, name, n,
+                                   cfl, e.rho, e.u, e.p);
                 std::printf("%-18s n = %4zu  L1 rho %.4e\n", name.c_str(), n, e.rho);
             }
         }

@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <vector>
 
+#include "euler1d/boundary.hpp"
 #include "euler1d/state.hpp"
 
 namespace euler1d {
@@ -70,17 +71,37 @@ using Limiter = double (*)(double, double);
 // NOLINTEND(bugprone-easily-swappable-parameters)
 
 /**
+ * @brief Slope of the ghost cell next to a boundary, from the slope of its interior neighbour.
+ *
+ * - Transmissive: the ghost copies its neighbour, so the data are constant across the boundary and
+ *   the slope is zero.
+ * - Reflective: the ghost is the mirror image of the neighbour. Reflecting in x reverses the sign
+ * of the slope of the even fields (\f$\rho\f$, \f$p\f$) and keeps it for the odd field \f$u\f$.
+ * Then the two face states at the wall are exact mirror images, so no mass or energy crosses the
+ * wall.
+ *
+ * @param inner Slope of the interior cell next to the boundary.
+ * @param bc    Boundary type.
+ */
+[[nodiscard]] inline Prim ghost_slope(const Prim &inner, Boundary bc) {
+    if (bc == Boundary::Reflective) {
+        return {.rho = -inner.rho, .u = inner.u, .p = -inner.p};
+    }
+    return {.rho = 0.0, .u = 0.0, .p = 0.0};
+}
+
+/**
  * @brief Limited slope of every primitive variable in every cell.
  *
- * The first and last cell (the ghosts) get slope 0: their outer neighbour does not exist. With a
- * transmissive boundary the two-ghost-cell version would also give 0 there, because the ghost
- * equals its interior neighbour. With a reflective wall it would not, so the wall face is first
- * order in `u`. Interior cells use both neighbours.
+ * Interior cells use both neighbours. The two ghost cells have no outer neighbour, so their slope
+ * follows from the boundary type (`ghost_slope`).
  *
  * @param W       Primitive state of every cell, ghosts included.
  * @param limiter Slope limiter.
+ * @param bc      Boundary types.
  */
-[[nodiscard]] inline std::vector<Prim> limited_slopes(const std::vector<Prim> &W, Limiter limiter) {
+[[nodiscard]] inline std::vector<Prim> limited_slopes(const std::vector<Prim> &W, Limiter limiter,
+                                                      const Boundaries &bc = {}) {
     std::vector<Prim> slope(W.size(), Prim{.rho = 0.0, .u = 0.0, .p = 0.0});
     for (std::size_t i = 1; i + 1 < W.size(); ++i) {
         slope[i] = {
@@ -88,6 +109,10 @@ using Limiter = double (*)(double, double);
             .u = limiter(W[i].u - W[i - 1].u, W[i + 1].u - W[i].u),
             .p = limiter(W[i].p - W[i - 1].p, W[i + 1].p - W[i].p),
         };
+    }
+    if (W.size() >= 3) {
+        slope.front() = ghost_slope(slope[1], bc.left);
+        slope.back() = ghost_slope(slope[W.size() - 2], bc.right);
     }
     return slope;
 }

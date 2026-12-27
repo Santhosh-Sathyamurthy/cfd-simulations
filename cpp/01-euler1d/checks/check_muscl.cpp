@@ -120,7 +120,8 @@ void check_conservation_with_muscl(Boundary bc) {
     for (int step = 0; step < 30; ++step) {
         fill_ghosts(U, bc, bc);
         const double dt = compute_dt(U, dx, cfl_second_order, air);
-        const std::vector<Flux> F = face_fluxes(U, air, slau2_flux, van_leer);
+        const std::vector<Flux> F =
+            face_fluxes(U, air, slau2_flux, van_leer, {.left = bc, .right = bc});
         Cons before{.rho = 0.0, .mom = 0.0, .E = 0.0};
         for (std::size_t i = 1; i <= n; ++i) {
             before = {
@@ -129,7 +130,7 @@ void check_conservation_with_muscl(Boundary bc) {
                 .E = before.E + (U[i].E * dx),
             };
         }
-        step_forward_euler(U, dx, dt, air, slau2_flux, van_leer);
+        step_forward_euler(U, dx, dt, air, slau2_flux, van_leer, {.left = bc, .right = bc});
         Cons after{.rho = 0.0, .mom = 0.0, .E = 0.0};
         for (std::size_t i = 1; i <= n; ++i) {
             after = {
@@ -147,6 +148,38 @@ void check_conservation_with_muscl(Boundary bc) {
     }
 }
 
+/// Reflective walls with a gradient next to them. The ghost slope must mirror the interior slope,
+/// so the two face states at the wall are exact mirror images and no mass or energy crosses the
+/// wall. With a zero ghost slope the wall leaked mass (found by the closed-box check in checkpoint
+/// 8a).
+void check_reflective_wall_flux() {
+    const std::size_t n = 8;
+    std::vector<Cons> U(n + 2);
+    for (std::size_t i = 0; i < U.size(); ++i) {
+        const auto k = static_cast<double>(i);
+        // moving towards the left wall on the left, towards the right wall on the right
+        U[i] = to_cons({.rho = 1.0 + (0.05 * k * k), .u = -0.9 + (0.2 * k), .p = 1.0 + (0.03 * k)},
+                       air);
+    }
+    fill_ghosts(U, Boundary::Reflective, Boundary::Reflective);
+    for (const Entry &entry : tvd) {
+        const std::vector<Flux> F =
+            face_fluxes(U, air, slau2_flux, entry.limiter,
+                        {.left = Boundary::Reflective, .right = Boundary::Reflective});
+        expect_within(entry.name, F[0].mass, 0.0, 1.0e-14);
+        expect_within(entry.name, F[0].energy, 0.0, 1.0e-14);
+        expect_within(entry.name, F[n].mass, 0.0, 1.0e-14);
+        expect_within(entry.name, F[n].energy, 0.0, 1.0e-14);
+    }
+    // The ghost slope itself: even fields flip sign, u keeps it.
+    const Prim mirrored = ghost_slope({.rho = 0.3, .u = -0.2, .p = 0.5}, Boundary::Reflective);
+    expect("ghost slope rho", mirrored.rho, -0.3);
+    expect("ghost slope u", mirrored.u, -0.2);
+    expect("ghost slope p", mirrored.p, -0.5);
+    const Prim copied = ghost_slope({.rho = 0.3, .u = -0.2, .p = 0.5}, Boundary::Transmissive);
+    expect("transmissive ghost slope", copied.rho + copied.u + copied.p, 0.0);
+}
+
 /// Name lookup used by the command-line programs.
 void check_registry() {
     expect("find_flux rusanov", find_flux("rusanov") == rusanov_flux ? 1.0 : 0.0, 1.0);
@@ -157,6 +190,16 @@ void check_registry() {
            1.0);
     expect("find_limiter vanleer", find_limiter("vanleer") == van_leer ? 1.0 : 0.0, 1.0);
     expect("find_limiter unknown", find_limiter("sweby").has_value() ? 0.0 : 1.0, 1.0);
+    expect("find_integrator euler",
+           find_integrator("euler") == TimeIntegrator::ForwardEuler ? 1.0 : 0.0, 1.0);
+    expect("find_integrator rk3", find_integrator("rk3") == TimeIntegrator::SspRk3 ? 1.0 : 0.0,
+           1.0);
+    expect("find_integrator unknown", find_integrator("rk4").has_value() ? 0.0 : 1.0, 1.0);
+    expect("run_tag euler", run_tag(TimeIntegrator::ForwardEuler, 0.1) == "cfl0p1" ? 1.0 : 0.0,
+           1.0);
+    expect("run_tag rk3", run_tag(TimeIntegrator::SspRk3, 0.5) == "rk3_cfl0p5" ? 1.0 : 0.0, 1.0);
+    expect("run_tag 0.25", run_tag(TimeIntegrator::ForwardEuler, 0.25) == "cfl0p25" ? 1.0 : 0.0,
+           1.0);
 }
 
 /// L1 density error of SLAU2 with the given limiter at t = 0.2, plus density and pressure bounds.
@@ -264,6 +307,7 @@ int main() {
         check_uniform_with_limiter();
         check_conservation_with_muscl(Boundary::Transmissive);
         check_conservation_with_muscl(Boundary::Reflective);
+        check_reflective_wall_flux();
         check_registry();
         check_sod_with_limiters();
         check_forward_euler_limit();

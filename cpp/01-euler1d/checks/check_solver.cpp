@@ -5,6 +5,8 @@
  */
 #include <cmath>
 #include <cstddef>
+#include <cstdio>
+#include <exception>
 #include <vector>
 
 #include "check_euler.hpp"
@@ -156,12 +158,17 @@ void check_conservation(Boundary bc) {
 } // namespace
 
 int main() {
-    check_ghost_transmissive();
-    check_ghost_reflective();
-    check_dt();
-    check_one_step_by_hand();
-    check_uniform_stays_uniform();
-    check_conservation(Boundary::Transmissive);
-    check_conservation(Boundary::Reflective);
+    try {
+        check_ghost_transmissive();
+        check_ghost_reflective();
+        check_dt();
+        check_one_step_by_hand();
+        check_uniform_stays_uniform();
+        check_conservation(Boundary::Transmissive);
+        check_conservation(Boundary::Reflective);
+    } catch (const std::exception &err) {
+        std::printf("solver: exception: %s\n", err.what());
+        return 1;
+    }
     return report("solver");
 }
