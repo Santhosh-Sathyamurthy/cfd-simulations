@@ -58,13 +58,29 @@ enum class TimeIntegrator : std::uint8_t {
         return inner;
     case Boundary::Reflective:
         return {.rho = inner.rho, .mom = -inner.mom, .E = inner.E};
+    case Boundary::Periodic:
+        break; // the ghost comes from the opposite end, see `fill_ghosts`
     }
     return inner; // unreachable; keeps the compiler quiet
 }
 
-/// Fill `U[0]` and `U[n + 1]`. Call this before `face_fluxes`, `compute_dt` or a step.
+/**
+ * @brief Fill `U[0]` and `U[n + 1]`. Call this before `face_fluxes`, `compute_dt` or a step.
+ *
+ * With periodic boundaries the left ghost is the last interior cell and the right ghost is the
+ * first one, so the domain is a ring.
+ * @throws std::invalid_argument if only one side is periodic.
+ */
 inline void fill_ghosts(std::vector<Cons> &U, Boundary left, Boundary right) {
     const std::size_t n = interior_cells(U);
+    if ((left == Boundary::Periodic) != (right == Boundary::Periodic)) {
+        throw std::invalid_argument("periodic boundaries must be used on both sides");
+    }
+    if (left == Boundary::Periodic) {
+        U[0] = U[n];
+        U[n + 1] = U[1];
+        return;
+    }
     U[0] = ghost_state(U[1], left);
     U[n + 1] = ghost_state(U[n], right);
 }

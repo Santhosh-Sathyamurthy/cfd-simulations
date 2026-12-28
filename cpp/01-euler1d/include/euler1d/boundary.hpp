@@ -12,6 +12,7 @@ namespace euler1d {
 enum class Boundary : std::uint8_t {
     Transmissive, ///< Ghost copies the neighbour: zero gradient, waves leave freely.
     Reflective,   ///< Ghost mirrors the neighbour with reversed momentum: a solid wall.
+    Periodic,     ///< Ghost copies the far end of the domain. Both sides must be periodic.
 };
 
 /// The boundary condition on each side of the domain.

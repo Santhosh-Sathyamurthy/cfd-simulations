@@ -37,6 +37,7 @@ Run the Sod shock tube and plot it:
     pixi run sod-study rk3        # the same with SSP-RK3, CFL 0.5
     build/01-euler1d/sod --n=400 --flux=slau2 --limiter=vanleer --integrator=rk3 --cfl=0.5
     build/01-euler1d/convergence --integrator=rk3
+    pixi run wave-study   # smooth wave, both integrators, observed orders
 
 Debug build with sanitizers: `pixi run build 01-euler1d -DCFD_SANITIZE=ON`.
 

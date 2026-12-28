@@ -75,6 +75,7 @@ using Limiter = double (*)(double, double);
  *
  * - Transmissive: the ghost copies its neighbour, so the data are constant across the boundary and
  *   the slope is zero.
+ * - Periodic: not handled here, `limited_slopes` copies the slope of the opposite end.
  * - Reflective: the ghost is the mirror image of the neighbour. Reflecting in x reverses the sign
  * of the slope of the even fields (\f$\rho\f$, \f$p\f$) and keeps it for the odd field \f$u\f$.
  * Then the two face states at the wall are exact mirror images, so no mass or energy crosses the
@@ -111,8 +112,14 @@ using Limiter = double (*)(double, double);
         };
     }
     if (W.size() >= 3) {
-        slope.front() = ghost_slope(slope[1], bc.left);
-        slope.back() = ghost_slope(slope[W.size() - 2], bc.right);
+        if (bc.left == Boundary::Periodic) {
+            // A ring: the ghost slope is the slope of the cell it copies.
+            slope.front() = slope[W.size() - 2];
+            slope.back() = slope[1];
+        } else {
+            slope.front() = ghost_slope(slope[1], bc.left);
+            slope.back() = ghost_slope(slope[W.size() - 2], bc.right);
+        }
     }
     return slope;
 }

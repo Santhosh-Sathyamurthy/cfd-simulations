@@ -79,6 +79,12 @@ euler1d_add_check(rk3 checks/check_rk3.cpp euler1d)
 # Solution diagnostics and conservation/error metrics verification
 euler1d_add_check(diagnostics checks/check_diagnostics.cpp euler1d)
 
+# Periodic boundary condition verification
+euler1d_add_check(periodic checks/check_periodic.cpp euler1d)
+
+# Smooth wave propagation verification
+euler1d_add_check(wave checks/check_wave.cpp euler1d)
+
 # ------------------------------------------------------------------------------
 # Applications
 # ------------------------------------------------------------------------------
@@ -89,3 +95,8 @@ target_link_libraries(sod PRIVATE euler1d)
 # Grid-convergence study across numerical schemes (see apps/convergence.cpp)
 add_executable(convergence apps/convergence.cpp)
 target_link_libraries(convergence PRIVATE euler1d)
+
+
+# Convergence study on the smooth density wave (see apps/wave_convergence.cpp)
+add_executable(wave_convergence apps/wave_convergence.cpp)
+target_link_libraries(wave_convergence PRIVATE euler1d)

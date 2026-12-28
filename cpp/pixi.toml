@@ -64,3 +64,7 @@ depends-on = [
 [tasks.sod-study]
 args = [{ arg = "integrator", default = "euler" }]
 cmd = "python 01-euler1d/scripts/run_sod_study.py --integrator {{ integrator }}"
+
+# Usage: pixi run wave-study   (needs `pixi run build 01-euler1d` first)
+[tasks.wave-study]
+cmd = "python 01-euler1d/scripts/run_wave_study.py"
