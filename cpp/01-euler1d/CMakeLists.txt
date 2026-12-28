@@ -85,6 +85,9 @@ euler1d_add_check(periodic checks/check_periodic.cpp euler1d)
 # Smooth wave propagation verification
 euler1d_add_check(wave checks/check_wave.cpp euler1d)
 
+# Riemann benchmark table (Toro tests 1 to 5, Lax) and riemann_initial
+euler1d_add_check(benchmarks checks/check_benchmarks.cpp euler1d)
+
 # ------------------------------------------------------------------------------
 # Applications
 # ------------------------------------------------------------------------------

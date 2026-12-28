@@ -36,8 +36,10 @@ Run the Sod shock tube and plot it:
     pixi run sod-study            # data + figures + convergence table, forward Euler, CFL 0.1
     pixi run sod-study rk3        # the same with SSP-RK3, CFL 0.5
     build/01-euler1d/sod --n=400 --flux=slau2 --limiter=vanleer --integrator=rk3 --cfl=0.5
+    build/01-euler1d/sod --case=toro3 --n=400 --flux=slau2 --limiter=mc --integrator=rk3  # toro1..toro5, lax
     build/01-euler1d/convergence --integrator=rk3
     pixi run wave-study   # smooth wave, both integrators, observed orders
+    pixi run benchmark-study   # Sod, Toro 1 to 5, Lax vs exact, SSP-RK3 (`euler`: forward Euler)
 
 Debug build with sanitizers: `pixi run build 01-euler1d -DCFD_SANITIZE=ON`.
 

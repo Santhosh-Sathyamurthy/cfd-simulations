@@ -1,4 +1,4 @@
-"""Plot Sod shock tube CSV files (columns x, rho, u, p, e) as six panels.
+"""Plot Riemann benchmark CSV files (columns x, rho, u, p, e) as six panels. Sod by default.
 
 The panels show density, velocity, pressure, specific internal energy, specific entropy and Mach
 number. Entropy and Mach number are computed here from the CSV columns for an ideal gas.
@@ -7,7 +7,7 @@ Usage:
     python 01-euler1d/scripts/plot_sod.py FILE.csv [FILE2.csv ...] [-o 01-euler1d/figs/sod.svg]
 
 Each file is one series, labelled with its file name. A file name containing "exact" is drawn as
-the reference solution.
+the reference solution. File names start with the case: `sod`, `toro1` to `toro5` or `lax`.
 """
 
 from __future__ import annotations
@@ -35,11 +35,13 @@ PANELS = (
 )
 
 
-_STEM = re.compile(r"^sod_(?P<scheme>.+?)(?:_(?:rk3_)?cfl\d+(?:p\d+)?)?_n(?P<n>\d+)$")
+_STEM = re.compile(
+    r"^(?:sod|toro\d|lax)_(?P<scheme>.+?)(?:_(?:rk3_)?cfl\d+(?:p\d+)?)?_n(?P<n>\d+)$"
+)
 
 
 def label_for(path: Path, show_n: bool) -> str:
-    """Short legend label from a file name like `sod_slau2_vanleer_cfl0p1_n400`: `slau2 + vanleer`.
+    """Short legend label from a name like `toro3_slau2_vanleer_cfl0p1_n400`: `slau2 + vanleer`.
 
     The grid size is appended when `show_n` is true. Names that do not match are used as they are.
     """

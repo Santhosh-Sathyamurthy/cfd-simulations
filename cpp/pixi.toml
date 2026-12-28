@@ -68,3 +68,11 @@ cmd = "python 01-euler1d/scripts/run_sod_study.py --integrator {{ integrator }}"
 # Usage: pixi run wave-study   (needs `pixi run build 01-euler1d` first)
 [tasks.wave-study]
 cmd = "python 01-euler1d/scripts/run_wave_study.py"
+
+# Usage: pixi run benchmark-study            (SSP-RK3, CFL 0.5)
+#        pixi run benchmark-study euler      (forward Euler, CFL 0.1)
+# Run `pixi run build 01-euler1d` first. Sod, Toro 1 to 5 and Lax against the exact solution;
+# writes data/ and figs/ under a tag directory. Other options: run the script with --help.
+[tasks.benchmark-study]
+args = [{ arg = "integrator", default = "rk3" }]
+cmd = "python 01-euler1d/scripts/run_benchmark_study.py --integrator {{ integrator }}"
