@@ -1,6 +1,6 @@
 /**
  * @file diagnostics.hpp
- * @brief Quantities that monitor a solution: entropy and Mach number.
+ * @brief Quantities that monitor a solution: entropy, Mach number and conserved totals.
  */
 #pragma once
 
@@ -39,6 +39,24 @@ namespace euler1d {
     for (std::size_t i = 1; i + 1 < U.size(); ++i) {
         const Prim w = to_prim(U[i], eos);
         sum += w.rho * specific_entropy(w, eos) * dx;
+    }
+    return sum;
+}
+
+/**
+ * @brief Integrals \f$\Delta x \sum_i \mathbf U_i\f$ of the conserved variables over the interior
+ * cells: total mass, momentum and energy.
+ *
+ * Between two reflective walls the mass and the energy cannot change.
+ */
+[[nodiscard]] inline Cons conserved_totals(const std::vector<Cons> &U, double dx) {
+    Cons sum{.rho = 0.0, .mom = 0.0, .E = 0.0};
+    for (std::size_t i = 1; i + 1 < U.size(); ++i) {
+        sum = {
+            .rho = sum.rho + (U[i].rho * dx),
+            .mom = sum.mom + (U[i].mom * dx),
+            .E = sum.E + (U[i].E * dx),
+        };
     }
     return sum;
 }

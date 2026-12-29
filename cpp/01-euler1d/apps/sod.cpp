@@ -25,12 +25,11 @@
 #include <exception>
 #include <filesystem>
 #include <format>
-#include <map>
-#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
+#include "cli.hpp"
 #include "euler1d/benchmarks.hpp"
 #include "euler1d/error.hpp"
 #include "euler1d/io.hpp"
@@ -39,36 +38,7 @@
 #include "euler1d/solver.hpp"
 
 using namespace euler1d;
-
-namespace {
-
-using Options = std::map<std::string, std::string>;
-
-/// Parse `--key=value` arguments. Unknown keys and malformed arguments are errors.
-Options parse_options(const std::vector<std::string> &args, const std::set<std::string> &allowed) {
-    Options options;
-    for (const std::string &arg : args) {
-        const std::size_t eq = arg.find('=');
-        if (!arg.starts_with("--") || eq == std::string::npos) {
-            throw std::invalid_argument("expected --key=value, got '" + arg + "'");
-        }
-        const std::string key = arg.substr(2, eq - 2);
-        if (!allowed.contains(key)) {
-            throw std::invalid_argument("unknown option '--" + key + "'");
-        }
-        options[key] = arg.substr(eq + 1);
-    }
-    return options;
-}
-
-// The key and the default are both strings, but a swapped call would be obvious at the call site.
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
-std::string get(const Options &options, const std::string &key, const std::string &fallback) {
-    const auto found = options.find(key);
-    return found != options.end() ? found->second : fallback;
-}
-
-} // namespace
+using namespace cli;
 
 int main(int argc, char **argv) {
     try {

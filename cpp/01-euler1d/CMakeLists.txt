@@ -88,6 +88,9 @@ euler1d_add_check(wave checks/check_wave.cpp euler1d)
 # Riemann benchmark table (Toro tests 1 to 5, Lax) and riemann_initial
 euler1d_add_check(benchmarks checks/check_benchmarks.cpp euler1d)
 
+# Woodward-Colella blast wave between reflective walls
+euler1d_add_check(blast checks/check_blast.cpp euler1d)
+
 # ------------------------------------------------------------------------------
 # Applications
 # ------------------------------------------------------------------------------
@@ -103,3 +106,7 @@ target_link_libraries(convergence PRIVATE euler1d)
 # Convergence study on the smooth density wave (see apps/wave_convergence.cpp)
 add_executable(wave_convergence apps/wave_convergence.cpp)
 target_link_libraries(wave_convergence PRIVATE euler1d)
+
+# Woodward-Colella blast wave runner (see apps/blast.cpp)
+add_executable(blast apps/blast.cpp)
+target_link_libraries(blast PRIVATE euler1d)

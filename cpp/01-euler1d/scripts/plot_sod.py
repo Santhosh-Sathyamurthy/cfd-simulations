@@ -6,8 +6,9 @@ number. Entropy and Mach number are computed here from the CSV columns for an id
 Usage:
     python 01-euler1d/scripts/plot_sod.py FILE.csv [FILE2.csv ...] [-o 01-euler1d/figs/sod.svg]
 
-Each file is one series, labelled with its file name. A file name containing "exact" is drawn as
-the reference solution. File names start with the case: `sod`, `toro1` to `toro5` or `lax`.
+Each file is one series, labelled with its file name. A file whose scheme is `exact` or
+`reference` is drawn as the reference solution (a black line). File names start with the case:
+`sod`, `toro1` to `toro5`, `lax` or `wc` (Woodward-Colella blast wave).
 """
 
 from __future__ import annotations
@@ -35,8 +36,11 @@ PANELS = (
 )
 
 
+# Schemes that stand for a reference solution: the exact one, or a fine-grid run.
+REFERENCES = ("exact", "reference")
+
 _STEM = re.compile(
-    r"^(?:sod|toro\d|lax)_(?P<scheme>.+?)(?:_(?:rk3_)?cfl\d+(?:p\d+)?)?_n(?P<n>\d+)$"
+    r"^(?:sod|toro\d|lax|wc)_(?P<scheme>.+?)(?:_(?:rk3_)?cfl\d+(?:p\d+)?)?_n(?P<n>\d+)$"
 )
 
 
@@ -49,7 +53,7 @@ def label_for(path: Path, show_n: bool) -> str:
     if match is None:
         return path.stem
     label = match["scheme"].replace("_", " + ")
-    return f"{label}, N = {match['n']}" if show_n and label != "exact" else label
+    return f"{label}, N = {match['n']}" if show_n and label not in REFERENCES else label
 
 
 def load_profile(path: Path, gamma: float = 1.4) -> pl.DataFrame:
@@ -73,13 +77,14 @@ def plot_profiles(
     """Plot the six panels for the given CSV files and save the figure. Returns the file path."""
     ps.apply_style(verbose=False)
     fig, axes = plt.subplots(2, 3, figsize=(15, 7), sharex=True)
-    grids = {m["n"] for p in paths if (m := _STEM.match(p.stem)) and m["scheme"] != "exact"}
-    scheme_index = 0  # exact solutions do not use up a palette colour
+    grids = {m["n"] for p in paths if (m := _STEM.match(p.stem)) and m["scheme"] not in REFERENCES}
+    scheme_index = 0  # reference solutions do not use up a palette colour
     for path in paths:
         frame = load_profile(path, gamma)
         label = label_for(path, show_n=len(grids) > 1)
-        style = ps.series_style(label, scheme_index)
-        if "exact" not in label.lower():
+        is_reference = label in REFERENCES or "exact" in label.lower()
+        style = ps.series_style("exact" if is_reference else label, scheme_index)
+        if not is_reference:
             scheme_index += 1
         for ax, (column, _, _) in zip(axes.flat, PANELS, strict=True):
             ax.plot(frame["x"].to_numpy(), frame[column].to_numpy(), label=label, **style)

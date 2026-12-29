@@ -122,4 +122,37 @@ inline constexpr std::array<RiemannCase, 7> riemann_cases{
     return U;
 }
 
+/// Woodward-Colella blast wave: three constant pressures in a unit box, no exact solution.
+inline constexpr Prim blast_left{.rho = 1.0, .u = 0.0, .p = 1000.0}; ///< \f$x < 0.1\f$.
+inline constexpr Prim blast_middle{.rho = 1.0, .u = 0.0, .p = 0.01}; ///< \f$0.1 < x < 0.9\f$.
+inline constexpr Prim blast_right{.rho = 1.0, .u = 0.0, .p = 100.0}; ///< \f$x > 0.9\f$.
+inline constexpr double blast_x_left = 0.1;                          ///< Left diaphragm.
+inline constexpr double blast_x_right = 0.9;                         ///< Right diaphragm.
+inline constexpr double blast_t_end = 0.038;                         ///< Final time.
+
+/**
+ * @brief Initial cells of the Woodward-Colella blast wave, laid out like `riemann_initial`.
+ *
+ * Gas at rest with \f$\rho = 1\f$ and \f$\gamma = 1.4\f$ between two reflective walls at
+ * \f$x = 0\f$ and \f$x = 1\f$. The pressure is 1000 for \f$x < 0.1\f$, 0.01 for
+ * \f$0.1 < x < 0.9\f$ and 100 for \f$x > 0.9\f$. The two blast waves hit the walls, reflect and
+ * collide until \f$t = 0.038\f$. Total mass is 1 and total energy is 275.02.
+ * Reference: Woodward and Colella, J. Comput. Phys. 54 (1984) 115.
+ */
+[[nodiscard]] inline std::vector<Cons> blast_wave_initial(std::size_t n, const IdealGas &eos) {
+    std::vector<Cons> U(n + 2);
+    const double dx = 1.0 / static_cast<double>(n);
+    for (std::size_t i = 0; i < U.size(); ++i) {
+        const double x = (static_cast<double>(i) - 0.5) * dx;
+        Prim state = blast_middle;
+        if (x < blast_x_left) {
+            state = blast_left;
+        } else if (x >= blast_x_right) {
+            state = blast_right;
+        }
+        U[i] = to_cons(state, eos);
+    }
+    return U;
+}
+
 } // namespace euler1d

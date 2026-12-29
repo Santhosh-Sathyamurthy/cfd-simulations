@@ -76,3 +76,11 @@ cmd = "python 01-euler1d/scripts/run_wave_study.py"
 [tasks.benchmark-study]
 args = [{ arg = "integrator", default = "rk3" }]
 cmd = "python 01-euler1d/scripts/run_benchmark_study.py --integrator {{ integrator }}"
+
+# Usage: pixi run blast-study            (SSP-RK3, CFL 0.5, about 25 s)
+#        pixi run blast-study euler      (forward Euler, CFL 0.1, slower)
+# Run `pixi run build 01-euler1d` first. Woodward-Colella blast wave on four grids against a
+# 6400-cell reference. Other options: run the script with --help.
+[tasks.blast-study]
+args = [{ arg = "integrator", default = "rk3" }]
+cmd = "python 01-euler1d/scripts/run_blast_study.py --integrator {{ integrator }}"
