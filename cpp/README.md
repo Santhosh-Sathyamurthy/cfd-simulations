@@ -38,10 +38,12 @@ Run the Sod shock tube and plot it:
     build/01-euler1d/sod --n=400 --flux=slau2 --limiter=vanleer --integrator=rk3 --cfl=0.5
     build/01-euler1d/sod --case=toro3 --n=400 --flux=slau2 --limiter=mc --integrator=rk3  # toro1..toro5, lax
     build/01-euler1d/blast --n=800    # Woodward-Colella blast wave between reflective walls
+    build/01-euler1d/shuosher --n=800 # Shu-Osher problem on [-5, 5]
     build/01-euler1d/convergence --integrator=rk3
     pixi run wave-study   # smooth wave, both integrators, observed orders
     pixi run benchmark-study   # Sod, Toro 1 to 5, Lax vs exact, SSP-RK3 (`euler`: forward Euler)
     pixi run blast-study       # Woodward-Colella blast wave vs a fine-grid reference, SSP-RK3
+    pixi run shuosher-study    # Shu-Osher shock-entropy wave vs a fine-grid reference, SSP-RK3
 
 Debug build with sanitizers: `pixi run build 01-euler1d -DCFD_SANITIZE=ON`.
 

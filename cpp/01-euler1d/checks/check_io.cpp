@@ -64,6 +64,20 @@ void check_round_trip() {
         ++rows;
     }
     expect("row count (ghosts excluded)", static_cast<double>(rows), static_cast<double>(n));
+
+    // A domain that starts at x_left = -5: the first centre is -5 + dx / 2.
+    write_csv(dir / "shifted.csv", U, dx, air, -5.0);
+    std::ifstream shifted(dir / "shifted.csv");
+    std::getline(shifted, line);
+    rows = 0;
+    while (std::getline(shifted, line)) {
+        const std::vector<double> v = parse_row(line);
+        if (v.size() == 5) {
+            expect("shifted x", v[0], -5.0 + ((static_cast<double>(rows) + 0.5) * dx));
+        }
+        ++rows;
+    }
+    expect("shifted row count", static_cast<double>(rows), static_cast<double>(n));
     std::filesystem::remove_all(dir);
 }
 

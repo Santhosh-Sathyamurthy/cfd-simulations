@@ -8,7 +8,8 @@ Usage:
 
 Each file is one series, labelled with its file name. A file whose scheme is `exact` or
 `reference` is drawn as the reference solution (a black line). File names start with the case:
-`sod`, `toro1` to `toro5`, `lax` or `wc` (Woodward-Colella blast wave).
+`sod`, `toro1` to `toro5` (also `toro1m`), `lax`, `wc` (Woodward-Colella blast wave) or `so`
+(Shu-Osher).
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ PANELS = (
 REFERENCES = ("exact", "reference")
 
 _STEM = re.compile(
-    r"^(?:sod|toro\d|lax|wc)_(?P<scheme>.+?)(?:_(?:rk3_)?cfl\d+(?:p\d+)?)?_n(?P<n>\d+)$"
+    r"^(?:sod|toro\d[a-z]?|lax|wc|so)_(?P<scheme>.+?)(?:_(?:rk3_)?cfl\d+(?:p\d+)?)?_n(?P<n>\d+)$"
 )
 
 

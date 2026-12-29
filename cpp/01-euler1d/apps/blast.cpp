@@ -38,26 +38,10 @@ int main(int argc, char **argv) {
         const std::size_t n = std::stoul(get(options, "n", "800"));
         const double t_end = std::stod(get(options, "t", std::to_string(blast_t_end)));
         const double cfl = std::stod(get(options, "cfl", "0.5"));
-        const std::string flux_name = get(options, "flux", "slau2");
-        const std::string limiter_name = get(options, "limiter", "vanleer");
-        const std::string integrator_name = get(options, "integrator", "rk3");
-
-        const auto flux = find_flux(flux_name);
-        const auto limiter = find_limiter(limiter_name);
-        const auto integrator = find_integrator(integrator_name);
-        if (!flux) {
-            throw std::invalid_argument("unknown flux '" + flux_name + "'");
-        }
-        if (!limiter) {
-            throw std::invalid_argument("unknown limiter '" + limiter_name + "'");
-        }
-        if (!integrator) {
-            throw std::invalid_argument("unknown integrator '" + integrator_name +
-                                        "' (use euler or rk3)");
-        }
-        const std::string stem =
-            limiter_name == "none" ? flux_name : flux_name + "_" + limiter_name;
-        const std::string tag = run_tag(*integrator, cfl);
+        const Scheme scheme =
+            read_scheme(options, {.flux = "slau2", .limiter = "vanleer", .integrator = "rk3"});
+        const std::string &stem = scheme.stem;
+        const std::string tag = run_tag(scheme.integrator, cfl);
         const std::string path =
             get(options, "out", std::format("data/{}/wc_{}_{}_n{}.csv", tag, stem, tag, n));
 
@@ -71,10 +55,10 @@ int main(int argc, char **argv) {
                                               .cfl = cfl,
                                               .left = Boundary::Reflective,
                                               .right = Boundary::Reflective,
-                                              .limiter = *limiter,
-                                              .integrator = *integrator,
+                                              .limiter = scheme.limiter,
+                                              .integrator = scheme.integrator,
                                           },
-                                          air, *flux);
+                                          air, scheme.flux);
         write_csv(path, U, dx, air);
 
         const Cons after = conserved_totals(U, dx);

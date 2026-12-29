@@ -2,7 +2,9 @@
  * @file check_benchmarks.cpp
  * @brief Checkpoint 10a: the benchmark table and `riemann_initial`.
  *
- * Three independent facts catch a mistyped state in `benchmarks.hpp`:
+ * Four independent facts catch a mistyped state in `benchmarks.hpp`:
+ *  - for every case, the star pressure and velocity of the exact solver satisfy the pressure
+ *    equation of Toro, eqs. (4.5) to (4.7), written out here without the solver,
  *  - the exact star pressure and velocity of Toro's tests 1 to 4 against Table 4.2,
  *  - test 5, derived by hand: it is test 3 in a frame moving at -u*_3, so p* is the same and
  *    u* = 0 (Galilean invariance, no table needed),
@@ -67,7 +69,39 @@ void check_lookup() {
     }
 }
 
-/// Toro, Table 4.2, tests 1 to 4. Tolerances follow the digits printed in the book.
+/// Pressure function of Toro, eq. (4.6) and (4.7): the velocity change across the left or right
+/// wave when the star pressure is `p`. A shock for \f$p > p_K\f$, a rarefaction otherwise.
+double wave_function(double p, const Prim &state) {
+    const double g = air.gamma;
+    if (p > state.p) {
+        const double A = 2.0 / ((g + 1.0) * state.rho);
+        const double B = (g - 1.0) / (g + 1.0) * state.p;
+        return (p - state.p) * std::sqrt(A / (p + B));
+    }
+    const double a = std::sqrt(g * state.p / state.rho);
+    return 2.0 * a / (g - 1.0) * (std::pow(p / state.p, (g - 1.0) / (2.0 * g)) - 1.0);
+}
+
+/// Toro, eq. (4.5): \f$f_L(p_*) + f_R(p_*) + (u_R - u_L) = 0\f$ and
+/// \f$u_* = \tfrac12(u_L + u_R) + \tfrac12(f_R - f_L)\f$. A mistyped state still passes the solver
+/// but not the table below; a broken solver fails here whatever the states are.
+void check_pressure_equation() {
+    for (const RiemannCase &c : riemann_cases) {
+        const RiemannSolution s = solve_riemann(c.left, c.right, air);
+        const double fl = wave_function(s.p_star, c.left);
+        const double fr = wave_function(s.p_star, c.right);
+        const std::string name(c.name);
+        const double scale = std::fabs(fl) + std::fabs(fr) + std::fabs(c.right.u - c.left.u);
+        expect_within((name + " pressure equation").c_str(), fl + fr + (c.right.u - c.left.u), 0.0,
+                      1.0e-9 * scale);
+        expect_within((name + " u* from the waves").c_str(), s.u_star,
+                      (0.5 * (c.left.u + c.right.u)) + (0.5 * (fr - fl)), 1.0e-9 * scale);
+    }
+}
+
+/// Toro, Table 4.2, tests 1 to 4. Tolerances follow the digits printed in the book. The values
+/// of tests 1 to 3 were confirmed against published copies; test 4 (1691.64, 8.68975) agrees with
+/// the solver and the pressure equation above.
 struct Star {
     std::string_view name;
     double p;
@@ -151,6 +185,7 @@ int main() {
     try {
         check_initial_condition();
         check_lookup();
+        check_pressure_equation();
         check_star_states();
         check_toro5_by_galilean_invariance();
         check_boundaries_untouched();

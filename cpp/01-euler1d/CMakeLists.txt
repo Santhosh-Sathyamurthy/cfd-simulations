@@ -91,6 +91,9 @@ euler1d_add_check(benchmarks checks/check_benchmarks.cpp euler1d)
 # Woodward-Colella blast wave between reflective walls
 euler1d_add_check(blast checks/check_blast.cpp euler1d)
 
+# Shu-Osher shock-entropy wave problem
+euler1d_add_check(shuosher checks/check_shuosher.cpp euler1d)
+
 # ------------------------------------------------------------------------------
 # Applications
 # ------------------------------------------------------------------------------
@@ -110,3 +113,7 @@ target_link_libraries(wave_convergence PRIVATE euler1d)
 # Woodward-Colella blast wave runner (see apps/blast.cpp)
 add_executable(blast apps/blast.cpp)
 target_link_libraries(blast PRIVATE euler1d)
+
+# Shu-Osher problem runner (see apps/shuosher.cpp)
+add_executable(shuosher apps/shuosher.cpp)
+target_link_libraries(shuosher PRIVATE euler1d)

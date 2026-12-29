@@ -28,7 +28,7 @@ import plot_sod
 import polars as pl
 from run_sod_study import DEFAULT_CFL, INTEGRATOR_NAMES, run_tag, stem
 
-CASES = ("sod", "toro1", "toro2", "toro3", "toro4", "toro5", "lax")
+CASES = ("sod", "toro1", "toro1m", "toro2", "toro3", "toro4", "toro5", "lax")
 SCHEMES = (
     ("rusanov", "none"),
     ("slau2", "none"),

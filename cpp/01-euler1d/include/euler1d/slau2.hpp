@@ -2,11 +2,12 @@
  * @file slau2.hpp
  * @brief SLAU2 numerical flux (Simple Low-dissipation AUSM, version 2).
  *
- * Kitamura and Shima, J. Comput. Phys. 245 (2013) 62-83. The formulas below were checked against
- * two secondary sources that reproduce them: the SLAU mass-flux coefficients in Table 1 of
- * Minoshima, Kitamura and Miyoshi (arXiv:2004.08012), and the SLAU2 flux in arXiv:2502.02570,
- * equations (3.3) to (3.5). Compare the last term of the pressure flux with the original paper
- * before trusting it: the two secondary sources write it in different forms.
+ * Kitamura and Shima, J. Comput. Phys. 245 (2013) 62-83. Every term below, including the last term
+ * of the pressure flux, was checked against the restatement of SLAU2 by Kitamura and Shuto
+ * (ICCFD13, 2026, Appendix A, equations A.13 to A.25, which cite the 2013 paper as the source):
+ * the mass flux with \f$\hat M\f$, \f$\chi\f$, \f$g\f$ and \f$|\bar V_n|^\pm\f$, the
+ * split functions \f$\beta^\pm\f$ (the cubic polynomials, \f$\alpha = 0\f$), and the pressure
+ * flux. The 2013 paper itself was not available for this check.
  *
  * The flux splits into a mass flux \f$\dot m\f$ and a pressure flux \f$\tilde p\f$:
  * \f[

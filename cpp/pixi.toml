@@ -84,3 +84,11 @@ cmd = "python 01-euler1d/scripts/run_benchmark_study.py --integrator {{ integrat
 [tasks.blast-study]
 args = [{ arg = "integrator", default = "rk3" }]
 cmd = "python 01-euler1d/scripts/run_blast_study.py --integrator {{ integrator }}"
+
+# Usage: pixi run shuosher-study            (SSP-RK3, CFL 0.5, about 40 s)
+#        pixi run shuosher-study euler      (forward Euler, CFL 0.1, slower)
+# Run `pixi run build 01-euler1d` first. Shu-Osher problem on four grids against a 12800-cell
+# reference. Other options: run the script with --help.
+[tasks.shuosher-study]
+args = [{ arg = "integrator", default = "rk3" }]
+cmd = "python 01-euler1d/scripts/run_shuosher_study.py --integrator {{ integrator }}"
