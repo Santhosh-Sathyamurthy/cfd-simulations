@@ -11,6 +11,9 @@
  *   initial states, the default final time and the file-name prefix (`<case>_<scheme>_...`,
  *   `<case>_exact_n<n>.csv`). The default `sod` keeps the file names of earlier rungs.
  * - `--t`: final time, default the case's own.
+ *
+ * The last line printed ends with `t = <final time>, gamma = <gamma>, wrote <file>`; the scripts
+ * read the final time and the gamma of the case from it.
  * - `--flux`: `rusanov` or `slau2`
  * - `--limiter`: `none` (first order), `minmod`, `vanleer`, `mc`, `superbee` or `central`
  * - `--integrator`: `euler` (forward Euler) or `rk3` (SSP-RK3)
@@ -60,7 +63,7 @@ int main(int argc, char **argv) {
         const std::string path = get(
             options, "out", std::format("data/{}/{}_{}_{}_n{}.csv", tag, case_name, stem, tag, n));
 
-        const IdealGas air{.gamma = 1.4};
+        const IdealGas air{.gamma = bench->gamma};
         const double dx = 1.0 / static_cast<double>(n);
         std::vector<Cons> U = riemann_initial(n, bench->left, bench->right, bench->x0, air);
         const std::size_t steps = advance(U, dx,
@@ -80,8 +83,8 @@ int main(int argc, char **argv) {
         write_csv(exact_path, exact, dx, air);
         const Errors errors = l1_errors(U, exact, dx, air);
         std::printf("L1 error: rho %.4e  u %.4e  p %.4e\n", errors.rho, errors.u, errors.p);
-        std::printf("%s, n = %zu, steps = %zu, t = %g, wrote %s\n", stem.c_str(), n, steps, t_end,
-                    path.c_str());
+        std::printf("%s, n = %zu, steps = %zu, t = %g, gamma = %g, wrote %s\n", stem.c_str(), n,
+                    steps, t_end, bench->gamma, path.c_str());
         return 0;
     } catch (const std::exception &err) {
         std::fprintf(stderr, "error: %s\n", err.what());

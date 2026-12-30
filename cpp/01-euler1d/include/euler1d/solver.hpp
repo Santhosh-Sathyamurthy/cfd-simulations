@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <stdexcept>
 #include <vector>
 
@@ -123,6 +124,9 @@ inline void fill_ghosts(std::vector<Cons> &U, Boundary left, Boundary right) {
  * @param dx  Cell width.
  * @param cfl CFL number. Forward Euler with a first-order flux needs \f$\mathrm{CFL} \le 1\f$.
  * @param eos Equation of state.
+ * @throws std::runtime_error if a cell has no real sound speed (negative or NaN density or
+ *         pressure). Without this a NaN cell is skipped by the maximum, and a solution that has
+ *         broken down would run to the final time and be written out as if it were valid.
  */
 [[nodiscard]] inline double compute_dt(const std::vector<Cons> &U, double dx, double cfl,
                                        const IdealGas &eos) {
@@ -130,7 +134,14 @@ inline void fill_ghosts(std::vector<Cons> &U, Boundary left, Boundary right) {
     double s_max = 0.0;
     for (std::size_t i = 1; i <= n; ++i) {
         const Prim w = to_prim(U[i], eos);
-        s_max = std::max(s_max, std::abs(w.u) + eos.sound_speed(w.rho, w.p));
+        const double speed = std::abs(w.u) + eos.sound_speed(w.rho, w.p);
+        if (!std::isfinite(speed)) {
+            throw std::runtime_error(std::format(
+                "compute_dt: no real sound speed in cell {} (rho = {}, p = {}): the solution is "
+                "no longer physical",
+                i, w.rho, w.p));
+        }
+        s_max = std::max(s_max, speed);
     }
     return cfl * dx / s_max;
 }

@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <exception>
+#include <stdexcept>
 #include <vector>
 
 #include "check_euler.hpp"
@@ -287,15 +288,20 @@ void check_forward_euler_limit() {
 }
 
 /// Without a limiter the second-order scheme is unstable with forward Euler: at CFL 0.5 the
-/// solution becomes NaN, and at CFL 0.25 it survives but overshoots the exact bounds by more than
-/// 5%. This is the reason for limiters, and for the time integrator of rung 8.
+/// solution blows up and `advance` stops with an error (checkpoint 13; before, it ran on to the
+/// final time and returned NaN), and at CFL 0.25 it survives but overshoots the exact bounds by
+/// more than 5%. This is the reason for limiters, and for the time integrator of rung 8.
 void check_unlimited_is_unstable() {
     const SodResult stable = run_sod(200, 0.25, central_slope);
     expect("central slopes overshoot the maximum", stable.rho_max > 1.05 ? 1.0 : 0.0, 1.0);
     expect("central slopes undershoot the minimum", stable.rho_min < 0.12 ? 1.0 : 0.0, 1.0);
-    const SodResult unstable = run_sod(200, 0.5, central_slope);
-    expect("central slopes at CFL 0.5 are not finite", std::isfinite(unstable.l1_rho) ? 0.0 : 1.0,
-           1.0);
+    bool stopped = false;
+    try {
+        static_cast<void>(run_sod(200, 0.5, central_slope));
+    } catch (const std::runtime_error &) {
+        stopped = true;
+    }
+    expect("central slopes at CFL 0.5 stop the run with an error", stopped ? 1.0 : 0.0, 1.0);
 }
 
 } // namespace

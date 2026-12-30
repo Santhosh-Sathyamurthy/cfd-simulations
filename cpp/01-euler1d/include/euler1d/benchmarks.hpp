@@ -37,11 +37,12 @@ struct RiemannCase {
     Prim right;            ///< State for \f$x > x_0\f$.
     double x0;             ///< Position of the discontinuity.
     double t_end;          ///< Final time.
+    double gamma = 1.4;    ///< Ratio of specific heats.
 };
 
 /// Cases usable from the command line. `sod` is the rung 4 problem (jump at 0.5, t = 0.2); `toro1`
 /// has the same states with Toro's jump position and time.
-inline constexpr std::array<RiemannCase, 8> riemann_cases{
+inline constexpr std::array<RiemannCase, 9> riemann_cases{
     {
         {
             .name = "sod",
@@ -107,6 +108,20 @@ inline constexpr std::array<RiemannCase, 8> riemann_cases{
             .right = {.rho = 0.5, .u = 0.0, .p = 0.571},
             .x0 = 0.5,
             .t_end = 0.13,
+        },
+        // LeBlanc shock tube: gamma = 5/3, density ratio 1e3, pressure ratio 1e9. Specific internal
+        // energy e = 0.1 (left) and 1e-7 (right), so p = (gamma - 1) rho e. Defined on [0, 9] with
+        // the jump at 3 and t = 6; the Euler equations are invariant under x, t -> x / 9, t / 9, so
+        // the problem is run on [0, 1] with the jump at 1/3 and t = 2/3. The shock then ends at
+        // x = 8 / 9. The variants with energy density 0.1 and 1e-7 or 1e-9 give the same solution
+        // to four digits; the variant with pressures 0.1 and 1e-7 is a different, milder problem.
+        {
+            .name = "leblanc",
+            .left = {.rho = 1.0, .u = 0.0, .p = (2.0 / 3.0) * 1.0 * 0.1},
+            .right = {.rho = 1.0e-3, .u = 0.0, .p = (2.0 / 3.0) * 1.0e-3 * 1.0e-7},
+            .x0 = 3.0 / 9.0,
+            .t_end = 6.0 / 9.0,
+            .gamma = 5.0 / 3.0,
         },
     },
 };

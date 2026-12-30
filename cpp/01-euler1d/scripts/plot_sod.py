@@ -8,8 +8,8 @@ Usage:
 
 Each file is one series, labelled with its file name. A file whose scheme is `exact` or
 `reference` is drawn as the reference solution (a black line). File names start with the case:
-`sod`, `toro1` to `toro5` (also `toro1m`), `lax`, `wc` (Woodward-Colella blast wave) or `so`
-(Shu-Osher).
+`sod`, `toro1` to `toro5` (also `toro1m`), `lax`, `leblanc`, `wc` (Woodward-Colella blast wave)
+or `so` (Shu-Osher).
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ PANELS = (
 REFERENCES = ("exact", "reference")
 
 _STEM = re.compile(
-    r"^(?:sod|toro\d[a-z]?|lax|wc|so)_(?P<scheme>.+?)(?:_(?:rk3_)?cfl\d+(?:p\d+)?)?_n(?P<n>\d+)$"
+    r"^(?:sod|toro\d[a-z]?|lax|leblanc|wc|so)_(?P<scheme>.+?)(?:_(?:rk3_)?cfl\d+(?:p\d+)?)?_n(?P<n>\d+)$"
 )
 
 
@@ -74,8 +74,14 @@ def plot_profiles(
     output: Path,
     title: str = "Sod shock tube",
     gamma: float = 1.4,
+    log_y: Sequence[str] = (),
 ) -> Path:
-    """Plot the six panels for the given CSV files and save the figure. Returns the file path."""
+    """Plot the six panels for the given CSV files and save the figure. Returns the file path.
+
+    `gamma` is the ratio of specific heats of the data; it enters the entropy and the Mach number.
+    The panels whose column is named in `log_y` (for example `rho` and `p` for LeBlanc, where they
+    span many decades) get a logarithmic y axis.
+    """
     ps.apply_style(verbose=False)
     fig, axes = plt.subplots(2, 3, figsize=(15, 7), sharex=True)
     grids = {m["n"] for p in paths if (m := _STEM.match(p.stem)) and m["scheme"] not in REFERENCES}
@@ -89,8 +95,10 @@ def plot_profiles(
             scheme_index += 1
         for ax, (column, _, _) in zip(axes.flat, PANELS, strict=True):
             ax.plot(frame["x"].to_numpy(), frame[column].to_numpy(), label=label, **style)
-    for ax, (_, ylabel, tag) in zip(axes.flat, PANELS, strict=True):
+    for ax, (column, ylabel, tag) in zip(axes.flat, PANELS, strict=True):
         ps.style_axes(ax)
+        if column in log_y:
+            ax.set_yscale("log")
         ps.panel_label(ax, tag, dx=0.0, dy=1.12)
         ax.set_ylabel(ylabel)
     for ax in axes[1]:

@@ -7,6 +7,8 @@
 #include <cstddef>
 #include <cstdio>
 #include <exception>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "check_euler.hpp"
@@ -75,6 +77,44 @@ void check_dt() {
     U[6] = to_cons({.rho = 1.0, .u = -1000.0, .p = 1.0}, air);
     expect("dt, ghosts ignored", compute_dt(U, 0.01, 0.5, air),
            0.5 * 0.01 / (2.0 + std::sqrt(1.4)));
+}
+
+/// A cell without a real sound speed stops the run: a NaN density, a negative pressure, and the
+/// same through `advance`. The message names the cell.
+void check_unphysical_state_is_an_error() {
+    const Prim rest{.rho = 1.0, .u = 0.0, .p = 1.0};
+    const std::vector<Cons> good(7, to_cons(rest, air));
+
+    std::vector<Cons> negative_pressure = good;
+    negative_pressure[3] = {.rho = 1.0, .mom = 0.0, .E = -1.0}; // p = (gamma - 1) E < 0
+    std::vector<Cons> not_a_number = good;
+    not_a_number[2].rho = std::nan("");
+
+    for (const auto *U : {&negative_pressure, &not_a_number}) {
+        bool threw = false;
+        std::string message;
+        try {
+            static_cast<void>(compute_dt(*U, 0.01, 0.5, air));
+        } catch (const std::runtime_error &err) {
+            threw = true;
+            message = err.what();
+        }
+        expect("compute_dt throws on an unphysical cell", threw ? 1.0 : 0.0, 1.0);
+        expect("the message names the cell",
+               message.find(U == &negative_pressure ? "cell 3" : "cell 2") != std::string::npos
+                   ? 1.0
+                   : 0.0,
+               1.0);
+    }
+
+    std::vector<Cons> U = not_a_number;
+    bool advance_threw = false;
+    try {
+        static_cast<void>(advance(U, 0.01, {.t_end = 0.1, .cfl = 0.5}, air, rusanov_flux));
+    } catch (const std::runtime_error &) {
+        advance_threw = true;
+    }
+    expect("advance does not run on to t_end with a NaN cell", advance_threw ? 1.0 : 0.0, 1.0);
 }
 
 /// Two cells, one step with dt / dx = 0.1, worked by hand. Transmissive faces carry the physical
@@ -162,6 +202,7 @@ int main() {
         check_ghost_transmissive();
         check_ghost_reflective();
         check_dt();
+        check_unphysical_state_is_an_error();
         check_one_step_by_hand();
         check_uniform_stays_uniform();
         check_conservation(Boundary::Transmissive);

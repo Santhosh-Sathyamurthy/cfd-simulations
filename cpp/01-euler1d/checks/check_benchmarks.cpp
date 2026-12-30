@@ -22,7 +22,10 @@
 
 #include "check_euler.hpp"
 #include "euler1d/benchmarks.hpp"
+#include "euler1d/diagnostics.hpp"
 #include "euler1d/riemann_exact.hpp"
+#include "euler1d/schemes.hpp"
+#include "euler1d/solver.hpp"
 
 using namespace checks;
 using namespace euler1d;
@@ -71,8 +74,7 @@ void check_lookup() {
 
 /// Pressure function of Toro, eq. (4.6) and (4.7): the velocity change across the left or right
 /// wave when the star pressure is `p`. A shock for \f$p > p_K\f$, a rarefaction otherwise.
-double wave_function(double p, const Prim &state) {
-    const double g = air.gamma;
+double wave_function(double p, const Prim &state, double g) {
     if (p > state.p) {
         const double A = 2.0 / ((g + 1.0) * state.rho);
         const double B = (g - 1.0) / (g + 1.0) * state.p;
@@ -87,9 +89,9 @@ double wave_function(double p, const Prim &state) {
 /// but not the table below; a broken solver fails here whatever the states are.
 void check_pressure_equation() {
     for (const RiemannCase &c : riemann_cases) {
-        const RiemannSolution s = solve_riemann(c.left, c.right, air);
-        const double fl = wave_function(s.p_star, c.left);
-        const double fr = wave_function(s.p_star, c.right);
+        const RiemannSolution s = solve_riemann(c.left, c.right, IdealGas{.gamma = c.gamma});
+        const double fl = wave_function(s.p_star, c.left, c.gamma);
+        const double fr = wave_function(s.p_star, c.right, c.gamma);
         const std::string name(c.name);
         const double scale = std::fabs(fl) + std::fabs(fr) + std::fabs(c.right.u - c.left.u);
         expect_within((name + " pressure equation").c_str(), fl + fr + (c.right.u - c.left.u), 0.0,
@@ -123,9 +125,10 @@ constexpr std::array<Star, 4> toro_table{
 void check_star_in_cells(const RiemannCase &c, const RiemannSolution &s) {
     const std::size_t n = 4000;
     const double dx = 1.0 / static_cast<double>(n);
-    const std::vector<Cons> U = sample_cells(n, c.t_end, c.left, c.right, c.x0, air);
+    const IdealGas eos{.gamma = c.gamma};
+    const std::vector<Cons> U = sample_cells(n, c.t_end, c.left, c.right, c.x0, eos);
     const double x = c.x0 + (s.u_star * c.t_end) - (2.0 * dx);
-    const Prim w = to_prim(U[static_cast<std::size_t>(x / dx) + 1], air);
+    const Prim w = to_prim(U[static_cast<std::size_t>(x / dx) + 1], eos);
     const std::string name(c.name);
     expect_within((name + " p* in cells").c_str(), w.p, s.p_star, 1.0e-9 * s.p_star);
     expect_within((name + " u* in cells").c_str(), w.u, s.u_star, 1.0e-9 + (1.0e-9 * s.u_star));
@@ -164,11 +167,116 @@ void check_toro5_by_galilean_invariance() {
     expect_within("toro5 same t_end", c5->t_end - c3->t_end, 0.0, 0.0);
 }
 
+/// Speed of the right shock of an exact solution: the largest xi at which the density is still
+/// more than twice the undisturbed right density. Only meaningful for a strong right shock.
+double right_shock_speed(const RiemannSolution &s, const Prim &right) {
+    double lo = 0.0;
+    double hi = 5.0;
+    for (int i = 0; i < 200; ++i) {
+        const double mid = 0.5 * (lo + hi);
+        (s.sample(mid).rho > 2.0 * right.rho ? lo : hi) = mid;
+    }
+    return lo;
+}
+
+/// LeBlanc (gamma = 5/3, pressure ratio 1e9) has facts that follow by hand:
+///  - the left sound speed is exactly 1/3: gamma p / rho = (5/3)(2/3)(0.1) = 1/9, so the head of
+///  the
+///    rarefaction moves at -1/3 and sits at x0 - t/3 = 1/9 (1 on [0, 9]), away from the left end,
+///  - the right pressure is negligible, so the right shock is a strong shock into gas at rest and
+///    moves at S = (gamma + 1) u* / 2, with a relative error of order p_R / p* = 1e-7,
+///  - the shock then stands near x = 8 on [0, 9], that is 8/9 here; the literature says "at x = 8".
+void check_leblanc_exact_facts() {
+    const auto c = find_case("leblanc");
+    expect("leblanc exists", c.has_value() ? 1.0 : 0.0, 1.0);
+    if (!c) {
+        return;
+    }
+    const IdealGas eos{.gamma = c->gamma};
+    // The definition: densities 1 and 1e-3, gas at rest, specific internal energies 0.1 and 1e-7,
+    // e = p / ((gamma - 1) rho). The solution cannot tell the right pressure from 1e-10, so this is
+    // the only check of it.
+    expect_within("gamma", c->gamma, 5.0 / 3.0, 1.0e-15);
+    expect_within("left density", c->left.rho, 1.0, 0.0);
+    expect_within("right density", c->right.rho, 1.0e-3, 0.0);
+    expect_within("left velocity", c->left.u, 0.0, 0.0);
+    expect_within("right velocity", c->right.u, 0.0, 0.0);
+    expect_within("left specific internal energy", c->left.p / ((c->gamma - 1.0) * c->left.rho),
+                  0.1, 1.0e-15);
+    expect_within("right specific internal energy",
+                  c->right.p / ((c->gamma - 1.0) * c->right.rho) / 1.0e-7, 1.0, 1.0e-12);
+    expect_within("left sound speed", std::sqrt(c->gamma * c->left.p / c->left.rho), 1.0 / 3.0,
+                  1.0e-15);
+    const RiemannSolution s = solve_riemann(c->left, c->right, eos);
+    expect_within("before the rarefaction head", s.sample((-1.0 / 3.0) - 1.0e-9).rho, c->left.rho,
+                  0.0);
+    expect("inside the rarefaction", s.sample((-1.0 / 3.0) + 1.0e-6).rho < c->left.rho ? 1.0 : 0.0,
+           1.0);
+    const double speed = right_shock_speed(s, c->right);
+    expect_within("strong shock S = (gamma + 1) u* / 2", speed, 0.5 * (c->gamma + 1.0) * s.u_star,
+                  1.0e-5 * speed);
+    expect_within("shock near x = 8 on [0, 9]", c->x0 + (speed * c->t_end), 8.0 / 9.0, 0.005);
+}
+
+/// SLAU2 with two limiters survives LeBlanc at CFL 0.5. The domain is closed for the numerical
+/// waves (u = 0 at both ends), so mass and energy do not change; density and pressure stay at
+/// least at their initial minima; and the numerical shock lags the exact one: it is too fast and
+/// the error shrinks about as 1 / n. Rusanov spreads the shock to the right end at n = 200, and
+/// superbee is not stable at CFL 0.5 (it needs 0.2), so neither is tested here.
+void check_leblanc_schemes() {
+    const auto c = find_case("leblanc");
+    if (!c) {
+        return;
+    }
+    const IdealGas eos{.gamma = c->gamma};
+    const RiemannSolution exact = solve_riemann(c->left, c->right, eos);
+    const double x_exact = c->x0 + (right_shock_speed(exact, c->right) * c->t_end);
+    for (const Limiter limiter : {van_leer, monotonized_central}) {
+        double previous_error = 1.0;
+        for (const std::size_t n : {200U, 400U, 800U}) {
+            const double dx = 1.0 / static_cast<double>(n);
+            std::vector<Cons> U = riemann_initial(n, c->left, c->right, c->x0, eos);
+            const Cons before = conserved_totals(U, dx);
+            static_cast<void>(advance(U, dx,
+                                      {
+                                          .t_end = c->t_end,
+                                          .cfl = 0.5,
+                                          .limiter = limiter,
+                                          .integrator = TimeIntegrator::SspRk3,
+                                      },
+                                      eos, slau2_flux));
+            const Cons after = conserved_totals(U, dx);
+            double rho_min = c->left.rho;
+            double p_min = c->left.p;
+            std::size_t cell = 1;
+            for (std::size_t i = 1; i <= n; ++i) {
+                const Prim w = to_prim(U[i], eos);
+                rho_min = std::fmin(rho_min, w.rho);
+                p_min = std::fmin(p_min, w.p);
+                if (w.rho > 2.0 * c->right.rho) {
+                    cell = i;
+                }
+            }
+            expect_within("leblanc mass", after.rho, before.rho, 1.0e-12);
+            expect_within("leblanc energy", after.E, before.E, 1.0e-12);
+            expect("leblanc density stays at or above its initial minimum",
+                   rho_min >= c->right.rho * (1.0 - 1.0e-9) ? 1.0 : 0.0, 1.0);
+            expect("leblanc pressure stays at or above its initial minimum",
+                   p_min >= c->right.p * (1.0 - 1.0e-9) ? 1.0 : 0.0, 1.0);
+            const double error = ((static_cast<double>(cell) - 0.5) * dx) - x_exact;
+            expect("leblanc shock is too fast", error > 0.0 ? 1.0 : 0.0, 1.0);
+            expect("leblanc shock error shrinks with n", error < 0.7 * previous_error ? 1.0 : 0.0,
+                   1.0);
+            previous_error = error;
+        }
+    }
+}
+
 /// Every case, transmissive ends are exact: the exact solution at x = 0 and x = 1 is still the
 /// initial state, so no wave has arrived. A case with a wrong x0 or t_end fails here.
 void check_boundaries_untouched() {
     for (const RiemannCase &c : riemann_cases) {
-        const RiemannSolution s = solve_riemann(c.left, c.right, air);
+        const RiemannSolution s = solve_riemann(c.left, c.right, IdealGas{.gamma = c.gamma});
         const Prim a = s.sample((0.0 - c.x0) / c.t_end);
         const Prim b = s.sample((1.0 - c.x0) / c.t_end);
         const std::string name(c.name);
@@ -189,6 +297,8 @@ int main() {
         check_star_states();
         check_toro5_by_galilean_invariance();
         check_boundaries_untouched();
+        check_leblanc_exact_facts();
+        check_leblanc_schemes();
     } catch (const std::exception &err) {
         std::printf("benchmarks: exception: %s\n", err.what());
         return 1;
